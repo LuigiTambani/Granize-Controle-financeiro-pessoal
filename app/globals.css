@@ -764,6 +764,12 @@ label { color:#263f50; font-size:14px; }label input,label select,label textarea 
   /* O selo do plano gratuito fica visível sem cobrir a navegação. */
   body:has(#nl-badge-frame) .sidebar { bottom:64px; }
   body:has(#nl-badge-frame) .dashboard-body { padding-bottom:calc(160px + env(safe-area-inset-bottom)); }
+  body:has(#nl-badge-frame) .flow-page { padding-bottom:88px; }
+  body:has(#nl-badge-frame) .plans-page { padding-bottom:92px; }
+  body:has(#nl-badge-frame) .landing-footer { padding-bottom:88px; }
+  body:has(#nl-badge-frame) .legal-page { padding-bottom:96px; }
+  body:has(#nl-badge-frame) .modal-backdrop { padding-bottom:calc(64px + env(safe-area-inset-bottom)); }
+  body:has(#nl-badge-frame) .modal { max-height:calc(100dvh - 76px - env(safe-area-inset-bottom)); }
 }
 
 @media (max-width:440px) {

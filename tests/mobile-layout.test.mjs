@@ -19,6 +19,7 @@ test("layout móvel usa fluxo natural, campos legíveis e respeita áreas segura
   assert.match(mobile, /\.reference-copy \{ position:static;/);
   assert.match(mobile, /label input,label select,label textarea.*font-size:16px;/);
   assert.match(mobile, /body:has\(#nl-badge-frame\) \.sidebar \{ bottom:64px; \}/);
+  assert.match(mobile, /body:has\(#nl-badge-frame\) \.modal \{ max-height:calc\(100dvh - 76px/);
   assert.match(layout, /viewportFit: "cover"/);
   assert.doesNotMatch(layout, /userScalable:\s*false|maximumScale:\s*1/);
 });
