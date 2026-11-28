@@ -761,6 +761,9 @@ label { color:#263f50; font-size:14px; }label input,label select,label textarea 
   .transaction-main small { max-width:none; white-space:normal; overflow:visible; overflow-wrap:anywhere; line-height:1.5; }
   .row-actions button { width:44px; height:44px; min-height:44px; }
   .topbar { padding-left:max(14px,env(safe-area-inset-left)); padding-right:max(14px,env(safe-area-inset-right)); }
+  /* O selo do plano gratuito fica visível sem cobrir a navegação. */
+  body:has(#nl-badge-frame) .sidebar { bottom:64px; }
+  body:has(#nl-badge-frame) .dashboard-body { padding-bottom:calc(160px + env(safe-area-inset-bottom)); }
 }
 
 @media (max-width:440px) {
