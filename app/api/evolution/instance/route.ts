@@ -3,6 +3,11 @@ import { normalizeWhatsAppPhone } from "../../integrations/_lib/whatsapp-access"
 
 type BotConnection = { instanceName: string; status: string; phone: string | null };
 
+function mayManageBot(email: string) {
+  const allowed = runtimeString("WHATSAPP_ADMIN_EMAILS").split(",").map(value => value.trim().toLowerCase()).filter(Boolean);
+  return allowed.includes(email.trim().toLowerCase());
+}
+
 function evolutionConfig() {
   const baseUrl = normalizeEvolutionUrl(runtimeString("EVOLUTION_API_URL"));
   const apiKey = runtimeString("EVOLUTION_API_KEY");
@@ -55,18 +60,20 @@ async function refreshBot(config: ReturnType<typeof evolutionConfig>, row: BotCo
 
 export async function GET(request: Request) {
   try {
-    await requireApiUser(request);
+    const user = await requireApiUser(request);
+    const canManageBot = mayManageBot(user.email);
     await ensureSchema();
     const configured = Boolean(runtimeString("EVOLUTION_API_URL") && runtimeString("EVOLUTION_API_KEY") && runtimeString("EVOLUTION_WEBHOOK_SECRET"));
     const row = await getD1().prepare("SELECT instance_name AS instanceName, status, phone FROM whatsapp_bot_connections WHERE id = 'primary'").first<BotConnection>();
-    if (!row || !configured) return Response.json({ connection: row || null, configured });
-    return Response.json({ connection: await refreshBot(evolutionConfig(), row), configured: true });
+    if (!row || !configured) return Response.json({ connection: row || null, configured, canManageBot });
+    return Response.json({ connection: await refreshBot(evolutionConfig(), row), configured: true, canManageBot });
   } catch (error) { return errorResponse(error); }
 }
 
 export async function POST(request: Request) {
   try {
-    await requireApiUser(request);
+    const user = await requireApiUser(request);
+    if (!mayManageBot(user.email)) throw new ApiError(403, "Somente o administrador pode conectar o número oficial da Granize.");
     await ensureSchema();
     const config = evolutionConfig();
     const db = getD1();

@@ -1277,7 +1277,7 @@ function WhatsAppCard({
             ? "Ver configuração"
             : botConnected
               ? "Gerar meu QR Code"
-              : "Conectar bot oficial"}{" "}
+              : "Ver conexão"}{" "}
         <b>→</b>
       </button>
     </section>
@@ -1310,10 +1310,11 @@ function WhatsAppConnectModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const connected = whatsAppConnected(connection);
+  const [canManageBot, setCanManageBot] = useState(false);
   const refresh = useCallback(async () => {
     try {
       const [botResult, linkResult] = await Promise.all([
-        api<{ connection: WhatsAppConnection | null }>(
+        api<{ connection: WhatsAppConnection | null; canManageBot: boolean }>(
           "/api/evolution/instance",
         ),
         api<{ linked: boolean; link: WhatsAppLink | null }>(
@@ -1321,6 +1322,7 @@ function WhatsAppConnectModal({
         ),
       ]);
       setConnection(botResult.connection);
+      setCanManageBot(botResult.canManageBot === true);
       setLink(linkResult.link);
       onChanged(botResult.connection, linkResult.link);
     } catch {
@@ -1454,14 +1456,14 @@ function WhatsAppConnectModal({
                 ? "WhatsApp liberado"
                 : connected
                   ? "Vincule seu número"
-                  : "Conectar bot oficial"}
+                  : canManageBot ? "Conectar bot oficial" : "Assistente em preparação"}
             </h2>
             <p>
               {link
                 ? "Seu número está autorizado a usar o assistente financeiro."
                 : connected
                   ? "Este QR é exclusivo, expira rapidamente e não solicita sua senha."
-                  : "Esta etapa conecta o único número oficial que atenderá todos os assinantes."}
+                  : canManageBot ? "Esta etapa conecta o único número oficial que atenderá todos os assinantes." : "Assim que o número oficial estiver disponível, você poderá vincular seu WhatsApp."}
             </p>
           </div>
         </div>
@@ -1491,7 +1493,7 @@ function WhatsAppConnectModal({
               </button>
             </div>
           </div>
-        ) : !configured ? (
+        ) : !configured || (!connected && !canManageBot) ? (
           <div className="whatsapp-unavailable">
             <span>⌁</span>
             <h3>Conexão em configuração</h3>
