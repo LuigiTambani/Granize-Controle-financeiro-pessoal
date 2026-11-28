@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { readWhatsappWorkflow } from "./helpers/whatsapp-workflow.mjs";
 
 test("n8n trata compras por texto ou áudio antes do fluxo financeiro existente", async () => {
-  const workflow = JSON.parse(await readFile(new URL("../infra/local/n8n/granize-whatsapp.json", import.meta.url), "utf8"));
+  const workflow = await readWhatsappWorkflow();
   const nodes = new Map(workflow.nodes.map((node) => [node.name, node]));
   assert.equal(workflow.connections["É áudio?"].main[1][0].node, "Preparar comando");
   assert.equal(workflow.connections["Aplicar transcrição"].main[0][0].node, "Preparar comando");

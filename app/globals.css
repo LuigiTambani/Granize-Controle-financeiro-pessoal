@@ -26,6 +26,7 @@ button { color:inherit; }
 .landing-page { --landing-surface:#fff; min-height:100vh; overflow:hidden; background:var(--landing-surface); }
 .reference-landing { min-height:100vh; position:relative; isolation:isolate; }
 .landing-page .reference-landing { background:var(--landing-surface); }
+.reference-art { display:contents; }
 .reference-visual {
   width:60%; height:auto; position:absolute; top:50%; right:0; z-index:-1;
   object-fit:contain; object-position:right center; transform:translateY(-50%);
@@ -714,3 +715,59 @@ label { color:#263f50; font-size:14px; }label input,label select,label textarea 
 .landing-footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:20px; padding:28px clamp(20px,4.6vw,72px); border-top:1px solid var(--line); color:var(--muted); background:#fff; font-size:.875rem; }
 .landing-footer nav { display:flex; flex-wrap:wrap; gap:16px 24px; }
 .landing-footer a { color:var(--navy); text-underline-offset:4px; }
+
+/* Tela inicial compacta e controles confortáveis no celular. */
+@media (max-width:720px) {
+  .reference-art,.reference-visual { display:none; }
+  .reference-landing {
+    min-height:0;
+    padding:18px 20px 38px;
+    display:flex;
+    flex-direction:column;
+    gap:36px;
+  }
+  .landing-nav { position:static; width:100%; height:auto; }
+  .landing-nav > div { gap:8px; }
+  .nav-login,.nav-plan { min-height:44px; }
+  .reference-copy { position:static; width:min(100%,520px); margin:0 auto; transform:none; }
+  .reference-brand { max-width:100%; }
+  .reference-brand .brand { width:min(260px,100%); }
+  .brand-hero > img { width:100%; max-width:100%; height:auto; }
+  .reference-line { margin:24px 0; }
+  .reference-copy h1 { font-size:clamp(30px,8.5vw,42px); line-height:1.12; letter-spacing:-.045em; }
+  .reference-copy > p { display:block; margin-top:18px; color:#334b5b; font-size:16px; line-height:1.6; overflow:visible; -webkit-line-clamp:unset; }
+  .reference-actions { flex-direction:column; align-items:stretch; margin-top:24px; gap:12px; }
+  .reference-actions .button { width:100%; min-height:50px; font-size:15px; }
+  .command-examples { padding-top:28px; }
+  .command-examples h2 { font-size:clamp(25px,6.5vw,32px); }
+  .command-examples > header p { font-size:15px; }
+  .landing-footer { padding:24px 20px; gap:16px; }
+  .landing-footer nav { width:100%; gap:6px 18px; }
+  .landing-footer a { min-height:44px; display:inline-flex; align-items:center; }
+
+  .dashboard-body,.profile-fields > label,.modal-row > label,.report-card,.finance-card { min-width:0; }
+  label input,label select,label textarea,.custom-period input,.period-filter select { min-width:0; font-size:16px; }
+  .password-field button { top:8px; min-height:44px; }
+  .period-filter { flex-direction:column; align-items:stretch; }
+  .period-filter label { min-width:0; }
+  .custom-period { display:grid; width:100%; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); }
+  .custom-period input { width:100%; }
+  .modal-backdrop { padding-bottom:env(safe-area-inset-bottom); }
+  .topbar h1 { overflow-wrap:anywhere; }
+  .toggle-row input,.consent-box input { min-height:0; }
+  .shopping-items input { min-height:23px; }
+  .photo-button input { min-height:0; }
+  .transaction-main b { white-space:normal; overflow-wrap:anywhere; text-overflow:clip; line-height:1.35; }
+  .transaction-main small { max-width:none; white-space:normal; overflow:visible; overflow-wrap:anywhere; line-height:1.5; }
+  .row-actions button { width:44px; height:44px; min-height:44px; }
+  .topbar { padding-left:max(14px,env(safe-area-inset-left)); padding-right:max(14px,env(safe-area-inset-right)); }
+}
+
+@media (max-width:440px) {
+  .custom-period { grid-template-columns:1fr; gap:8px; }
+  .overview-metrics { grid-template-columns:1fr; }
+  .overview-metric:last-child { grid-column:auto; }
+  .finance-card-header { flex-wrap:wrap; }
+  .distribution-values > div { grid-template-columns:minmax(0,1fr) auto; }
+  .distribution-values small { grid-column:2; text-align:right; }
+}

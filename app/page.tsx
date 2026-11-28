@@ -215,11 +215,14 @@ function Landing({
   return (
     <main className="landing-page">
       <section className="reference-landing">
-      <img
-        className="reference-visual"
-        src="/hero-granize.png"
-        alt="Painel Granize com saldo, receitas, despesas e lançamento pelo WhatsApp"
-      />
+      <picture className="reference-art">
+        <source media="(min-width:721px)" srcSet="/hero-granize.png" />
+        <img
+          className="reference-visual"
+          src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E"
+          alt="Painel Granize com saldo, receitas, despesas e lançamento pelo WhatsApp"
+        />
+      </picture>
       <nav className="landing-nav">
         <span />
         <div>

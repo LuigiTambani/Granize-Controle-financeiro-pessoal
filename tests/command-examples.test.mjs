@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { readWhatsappWorkflow } from "./helpers/whatsapp-workflow.mjs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
@@ -38,7 +39,7 @@ test("carrossel mantém pausa por foco ou mouse e respeita movimento reduzido", 
 });
 
 test("todos os exemplos são aceitos pelos interpretadores atuais do WhatsApp", async () => {
-  const workflow = JSON.parse(await readFile(new URL("../infra/local/n8n/granize-whatsapp.json", import.meta.url), "utf8"));
+  const workflow = await readWhatsappWorkflow();
   const financial = ["Entender comando", "Interpretar variações", "Finalizar lançamento"].map((name) => new Function("$json", workflow.nodes.find((node) => node.name === name).parameters.jsCode));
   for (const group of commandGroups) for (const command of group.commands) {
     const shopping = parseShoppingCommand(command);

@@ -95,7 +95,7 @@ test("landing mantém fundo uniforme e suaviza as bordas da imagem sem trocar a 
   assert.match(styles, /mask-composite:intersect/);
   assert.match(styles, /-webkit-mask-composite:source-in/);
   assert.match(styles, /\.command-examples \{[^}]*background:var\(--landing-surface,#fff\)/);
-  assert.match(page, /src="\/hero-granize\.png"/);
+  assert.match(page, /srcSet="\/hero-granize\.png"/);
 });
 
 test("plano gratuito é permanente, sem cartão e sem cobrança automática", async () => {

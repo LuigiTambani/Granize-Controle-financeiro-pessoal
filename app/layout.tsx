@@ -1,9 +1,15 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Oxanium, Roboto } from "next/font/google";
 import "./globals.css";
 
 const roboto = Roboto({ variable: "--font-interface", subsets: ["latin"] });
 const oxanium = Oxanium({ variable: "--font-display", subsets: ["latin"] });
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
 
 export const metadata: Metadata = {
   ...(process.env.APP_URL || process.env.URL ? { metadataBase: new URL(process.env.APP_URL || process.env.URL!) } : {}),
