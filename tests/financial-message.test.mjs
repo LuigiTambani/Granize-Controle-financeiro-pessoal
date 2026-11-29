@@ -9,15 +9,15 @@ const cases = [
   ['acabei de ganhar 5 mil reais', 'income', 5000],
   ['acabei de ganhar 100 reais', 'income', 100],
   ['Ganhei cinco mil reais', 'income', 5000],
-  ['Recebi dois mil e quinhentos reais de salário', 'income', 2500],
+  ['Recebi dois mil e quinhentos reais de salário', 'income', 2500, 'Salário'],
   ['Recebi mil e duzentos reais', 'income', 1200],
-  ['Recebi 2,5 mil de salário', 'income', 2500],
+  ['Recebi 2,5 mil de salário', 'income', 2500, 'Salário'],
   ['Entrou 5k na conta', 'income', 5000],
   ['Recebi R$ 5.000,75 do cliente', 'income', 5000.75],
   ['Me pagaram 300 pelo serviço', 'income', 300],
-  ['Caiu 250 de comissão', 'income', 250],
+  ['Caiu 250 de comissão', 'income', 250, 'Comissão'],
   ['Vendi uma bicicleta por 800 reais', 'income', 800],
-  ['Salário 3.200,50', 'income', 3200.50],
+  ['Salário 3.200,50', 'income', 3200.50, 'Salário'],
   ['Recebi cem reais', 'income', 100],
   ['Recebi meu pagamento de 5000 reais', 'income', 5000],
   ['Ganhei 5 mil e cinquenta reais', 'income', 5050],
@@ -31,7 +31,11 @@ const cases = [
   ['Comprei um lanche por 18 reais', 'expense', 18],
   ['Fiz um pix de 80 reais para meu irmão', 'expense', 80],
   ['Paguei 99 reais de táxi', 'expense', 99],
-  ['Paguei 1500 no aluguel ontem', 'expense', 1500],
+  ['Paguei 1500 no aluguel ontem', 'expense', 1500, 'Aluguel'],
+  ['Granize, acabei de ganhar 2599 reais de salário', 'income', 2599, 'Salário'],
+  ['Granize, recebi dois mil quinhentos e noventa e nove reais de salário', 'income', 2599, 'Salário'],
+  ['Granize, ganhei dois mil e quinhentos e noventa e nove reais do meu salário', 'income', 2599, 'Salário'],
+  ['Granize, recebi R$ 2.599,99 de salário', 'income', 2599.99, 'Salário'],
 ];
 
 test('falha de transcrição não mostra uma confirmação de entendimento vazia', () => {
@@ -39,19 +43,66 @@ test('falha de transcrição não mostra uma confirmação de entendimento vazia
   assert.equal(result.action, 'help');
   assert.doesNotMatch(result.responseText, /Entendi|__/);
 });
-for (const [text, type, amount] of cases) {
+for (const [text, type, amount, category = ''] of cases) {
   test(`interpreta texto e transcrição: ${text}`, () => {
     for (const inputType of ['text', 'audio']) {
       const result = interpretFinancialMessage({ text, inputType }, now);
       assert.equal(result.action, 'transaction', JSON.stringify(result));
       assert.equal(result.type, type);
       assert.equal(result.amount, amount);
-      assert.equal(result.category, '', 'não deve inferir categoria pelo estabelecimento ou descrição');
-      assert.match(result.confirmation, /Sem categoria/);
+      assert.equal(result.category, category, 'só deve coletar a categoria mencionada, sem inferir pelo estabelecimento');
+      assert.ok(result.confirmation.includes(category || 'Sem categoria'));
       assert.equal(result.confirmation.includes('🎙️'), inputType === 'audio');
     }
   });
 }
+
+test('salário na frase basta como categoria e o título não contém vocativo nem preenchimento', () => {
+  for (const text of ['Granize, eu acabei de ganhar R$ 2.500 do meu salário.', 'Oi Granize, acabei de receber 2599 reais de salário', 'Granize, recebi salário de 2599 reais']) {
+    const result = interpretFinancialMessage({ text, inputType: 'audio' }, now);
+    assert.equal(result.action, 'transaction');
+    assert.equal(result.category, 'Salário');
+    assert.equal(result.description, 'Salário');
+    assert.doesNotMatch(result.description, /Granize|meu|acabei/i);
+  }
+});
+
+test('coleta categorias nomeadas naturalmente sem exigir a palavra categoria', () => {
+  for (const [text, category] of [
+    ['gastei 30 com alimentação', 'Alimentação'], ['paguei 80 de transporte', 'Transporte'],
+    ['gastei 120 com saúde', 'Saúde'], ['paguei 200 em educação', 'Educação'],
+    ['recebi 350 de reembolso', 'Reembolso'], ['recebi 800 de freelance', 'Freelance'],
+    ['paguei 2000 de salário', 'Salário'],
+  ]) {
+    const result = interpretFinancialMessage({ text }, now);
+    assert.equal(result.action, 'transaction', text);
+    assert.equal(result.category, category, text);
+    assert.equal(result.description, category, text);
+  }
+});
+
+test('não usa uma origem de fundos ou uma categoria negada como categoria do gasto', () => {
+  for (const text of ['gastei 50 do meu salário no mercado', 'paguei 50 com meu salário no mercado', 'paguei 50 no mercado, não é alimentação']) {
+    const result = interpretFinancialMessage({ text }, now);
+    assert.equal(result.action, 'transaction', text);
+    assert.equal(result.type, 'expense');
+    assert.equal(result.category, '', text);
+  }
+});
+
+test('categoria explícita prevalece e múltiplas categorias naturais pedem esclarecimento', () => {
+  assert.equal(interpretFinancialMessage({ text: 'ganhei 2599 de salário, categoria Trabalho' }, now).category, 'Trabalho');
+  assert.equal(interpretFinancialMessage({ text: 'gastei 50 com alimentação e transporte' }, now).action, 'help');
+});
+
+test('sem categoria mencionada mantém categoria vazia e remove apenas o chamamento do bot', () => {
+  const result = interpretFinancialMessage({ text: 'Granize, gastei 45 no mercado' }, now);
+  assert.equal(result.category, '');
+  assert.equal(result.description, 'Mercado');
+  const empty = interpretFinancialMessage({ text: 'Granize, ganhei 10 reais aqui' }, now);
+  assert.equal(empty.description, 'Receita pelo WhatsApp');
+  assert.equal(empty.category, '');
+});
 test('só preenche categoria explicitamente informada', () => {
   assert.equal(interpretFinancialMessage({ text: 'Gastei 50 no mercado, categoria alimentação' }, now).category, 'Alimentação');
   assert.equal(interpretFinancialMessage({ text: 'Recebi 5000 de salário, na categoria trabalho' }, now).category, 'Trabalho');

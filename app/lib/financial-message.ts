@@ -74,9 +74,37 @@ function amountsIn(text: string): Amount[] {
   return merged;
 }
 
-const income = /\b(?:ganhei|ganhamos|ganhar|ganhado|recebi|recebemos|receber|recebido|entrou|caiu|depositaram|creditaram|me pagaram|vendi|lucrei|faturei|salario|renda|pix recebido|reembolso|estorno|comissao|bonus|premio|dividendos?)\b/;
+const income = /\b(?:ganhei|ganhamos|ganhar|ganhado|recebi|recebemos|receber|recebido|entrou|caiu|depositaram|creditaram|me pagaram|vendi|lucrei|faturei|pix recebido)\b/;
+const incomeContext = /\b(?:salario|renda|reembolso|estorno|comissao|bonus|premio|dividendos?)\b/;
 const expense = /\b(?:gastei|gastamos|gastar|gastado|paguei|pagamos|pagar|comprei|compramos|comprar|saiu|debitaram|debitou|descontaram|despesa|boleto|pix enviado|transferi|enviei|mandei|custou|fiz (?:um )?pix)\b/;
 const expenseContext = /\b(?:uber|taxi|onibus|mercado|supermercado|restaurante|ifood|padaria|farmacia|aluguel|condominio|gasolina|combustivel|cinema|netflix|spotify)\b/;
+
+const namedCategories: [RegExp, string][] = [
+  [/\bsalarios?\b/g, "Salário"], [/\balimentacao\b/g, "Alimentação"],
+  [/\btransporte\b/g, "Transporte"], [/\bsaude\b/g, "Saúde"],
+  [/\beducacao\b/g, "Educação"], [/\bmoradia\b/g, "Moradia"],
+  [/\blazer\b/g, "Lazer"], [/\bassinaturas?\b/g, "Assinaturas"],
+  [/\binvestimentos?\b/g, "Investimentos"], [/\bimpostos?\b/g, "Impostos"],
+  [/\b(?:doacao|doacoes)\b/g, "Doações"], [/\bcomiss(?:ao|oes)\b/g, "Comissão"],
+  [/\bbonus\b/g, "Bônus"], [/\breembolsos?\b/g, "Reembolso"],
+  [/\bdividendos?\b/g, "Dividendos"], [/\baposentadoria\b/g, "Aposentadoria"],
+  [/\bpensao\b/g, "Pensão"], [/\bfreelance\b/g, "Freelance"],
+  [/\baluguel\b/g, "Aluguel"], [/\bcombustivel\b/g, "Combustível"],
+];
+
+function categoryNamedIn(text: string, type: FinancialType) {
+  const matches = new Set<string>();
+  for (const [pattern, category] of namedCategories) {
+    for (const match of text.matchAll(pattern)) {
+      const before = text.slice(Math.max(0, match.index! - 45), match.index);
+      // "Usei meu salário" identifies the source of funds, not the expense category.
+      if (type === "expense" && category === "Salário" && /\b(?:do dinheiro do\s+|(?:do|com|usando|usei|gastei|paguei)\s+(?:o\s+)?meu\s+)$/.test(before)) continue;
+      if (/\b(?:sem|nao(?: e| foi)?|exceto|tirando)\s+(?:(?:o|a|meu|minha)\s+)?$/.test(before)) continue;
+      matches.add(category);
+    }
+  }
+  return [...matches];
+}
 
 export function interpretFinancialMessage(input: MessageInput, now = new Date()): FinancialCommand {
   const text = String(input.text || "").trim().slice(0, 4000);
@@ -87,8 +115,10 @@ export function interpretFinancialMessage(input: MessageInput, now = new Date())
   if (input.transcriptionError) return help(input.transcriptionError);
   if (!text) return help("Não consegui entender. Envie um texto ou grave o áudio novamente.");
 
-  // A category is optional and must be explicitly named, never inferred from a merchant.
+  // Categories may be named naturally ("de salário") or with "categoria".
+  // Do not infer Alimentação from a merchant such as "mercado".
   const removals: { start: number; end: number }[] = [];
+  for (const match of normalized.matchAll(/^\s*(?:(?:oi|ola|ei)[\s,]+)?granize\b[\s,;:!.-]*/g)) removals.push({ start: match.index!, end: match.index! + match[0].length });
   const categoryMatch = /\b(?:na\s+)?categoria\s*(?::|de\b)?\s*([^,;.!?\n]{1,60}?)(?=\s+(?:hoje|ontem|anteontem|as\s+\d|dia\s+\d|gastei|paguei|recebi|ganhei|comprei|entrou|caiu)\b|[,;.!?\n]|$)/i.exec(normalized);
   let category = "";
   if (categoryMatch) {
@@ -99,8 +129,8 @@ export function interpretFinancialMessage(input: MessageInput, now = new Date())
     removals.push({ start: categoryMatch.index, end: categoryMatch.index + categoryMatch[0].length });
   }
 
-  const isIncome = income.test(normalized);
   const isExpense = expense.test(normalized);
+  const isIncome = income.test(normalized) || (!isExpense && incomeContext.test(normalized));
   if ((/\b(?:saldo|resumo|extrato|relatorio|quanto tenho|como estao minhas financas)\b/.test(normalized) && !isIncome && !isExpense) || /^\s*(?:quanto|qual o total).*\b(?:gastei|recebi|ganhei|paguei|despesas|receitas)\b/.test(normalized)) return { ...base, action: "summary" };
   if (/\b(?:nao|nunca)\s+(?:(?:eu|mais|cheguei a)\s+)?(?:gastei|paguei|recebi|ganhei|comprei)\b/.test(normalized) || /\b(?:vou|irei|pretendo|preciso|quero|tenho que|devo|gastarei|receberei)\b/.test(normalized)) return help("Não registrei: isso parece uma negação ou um gasto/ganho futuro. Diga um lançamento que já aconteceu, como *paguei 50 reais hoje*.");
   if (/\b(?:desconto|limite|emprestar|emprestado)\b/.test(normalized)) return help("Não registrei porque esse valor pode não ser uma movimentação efetiva. Diga se o dinheiro entrou ou saiu e qual foi o valor.");
@@ -138,11 +168,19 @@ export function interpretFinancialMessage(input: MessageInput, now = new Date())
   if (!Number.isFinite(value.value) || value.value <= 0 || value.value > 100000000 || /-\s*$/.test(normalized.slice(0, value.start))) return help("Informe um valor positivo e válido para o lançamento.");
   const type: FinancialType | null = isIncome ? "income" : isExpense || expenseContext.test(normalized) ? "expense" : null;
   if (!type) return help("Esse valor foi uma entrada ou uma saída? Diga, por exemplo, *recebi 100 reais* ou *paguei 100 reais*.");
+  let naturalCategory = "";
+  if (!category) {
+    const mentioned = categoryNamedIn(normalized, type);
+    if (mentioned.length > 1) return help("Você mencionou mais de uma categoria. Diga qual delas usar, por exemplo: *categoria alimentação*. Nada foi registrado.");
+    naturalCategory = mentioned[0] || "";
+    category = naturalCategory;
+  }
   const amount = Math.round(value.value * 100) / 100;
   removals.push({ start: value.start, end: value.end });
   let description = text;
   for (const range of removals.sort((a, b) => b.start - a.start)) description = description.slice(0, range.start) + " " + description.slice(range.end);
-  description = description.replace(/\b(?:eu|acabei|agora|hoje|ontem|anteontem|ganhei|ganhar|recebi|receber|gastei|gastar|paguei|pagar|comprei|entrou|caiu|vendi|reais?|contos?|centavos?|no|na|em|de|do|da|por|um|uma|dia|às)\b/gi, " ").replace(/r\$/gi, " ").replace(/^[\s,.;:!-]+|[\s,.;:!-]+$/g, "").replace(/\s+/g, " ").trim();
+  description = description.replace(/\b(?:eu|acabei|agora|aqui|hoje|ontem|anteontem|ganhei|ganhar|recebi|receber|gastei|gastar|paguei|pagar|comprei|entrou|caiu|vendi|reais?|contos?|centavos?|no|na|em|de|do|da|por|um|uma|dia|às)\b/gi, " ").replace(/r\$/gi, " ").replace(/^[\s,.;:!-]+|[\s,.;:!-]+$/g, "").replace(/\s+/g, " ").trim();
+  if (naturalCategory) description = naturalCategory;
   if (description.length < 2) description = type === "income" ? "Receita pelo WhatsApp" : "Despesa pelo WhatsApp";
   description = description.charAt(0).toLocaleUpperCase("pt-BR") + description.slice(1);
   description = description.slice(0, 120);
