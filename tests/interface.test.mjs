@@ -18,7 +18,7 @@ test("mantém as funcionalidades solicitadas no produto", async () => {
   ]);
   for (const label of ["Visão geral", "Lançamentos", "Relatórios", "Perfil", "Período"]) assert.match(page, new RegExp(label));
   assert.doesNotMatch(page, /\["overview", "transactions", "reminders"/);
-  assert.match(page, /Conecte seu número ao bot Granize/);
+  assert.match(page, /Conecte seu WhatsApp/);
   assert.match(page, /whatsapp-logo\.svg/);
   assert.match(page, /A foto é salva automaticamente/);
   assert.match(page, /profile\.avatarVersion/);

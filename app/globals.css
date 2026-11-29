@@ -359,9 +359,9 @@ label { color:#263f50; font-size:14px; }label input,label select,label textarea 
     min-height:44px;
     padding:0 13px;
     border-radius:12px;
-    font-size:0;
+    font-size:14px;
   }
-  .top-actions .button::before { content:"+ Novo"; font-size:13px; }
+  .top-actions .button::before { content:none; }
 
   .dashboard-body { padding:14px 12px calc(96px + env(safe-area-inset-bottom)); }
   .page-error { padding:12px; border-radius:12px; background:#fff2f3; font-size:13px; }
@@ -779,4 +779,78 @@ label { color:#263f50; font-size:14px; }label input,label select,label textarea 
   .finance-card-header { flex-wrap:wrap; }
   .distribution-values > div { grid-template-columns:minmax(0,1fr) auto; }
   .distribution-values small { grid-column:2; text-align:right; }
+}
+/* Navegação compacta e cadastro inicial */
+.mobile-label { display:none; }
+.signup-completion,.session-loading { min-height:100svh; display:grid; place-content:center; padding:28px 16px; }
+.signup-completion .auth-panel { width:min(100%,460px); }
+.signup-completion h1 { font-size:26px; margin:24px 0 10px; }
+.session-loading { gap:20px; text-align:center; }
+.session-loading p { max-width:420px; line-height:1.6; }
+.auth-panel label.signup-consent { display:flex; align-items:flex-start; gap:10px; font-size:14px; line-height:1.6; font-weight:400; }
+.auth-panel .signup-consent input { flex:0 0 22px; width:22px; height:22px; min-height:22px; margin:2px 0; padding:0; accent-color:#00885e; }
+.signup-consent a { text-decoration:underline; color:#006b50; }
+.refresh-values { width:44px; min-height:44px; display:grid; place-items:center; padding:0; border:1px solid #d7e5df; border-radius:12px; color:#09694f; background:white; cursor:pointer; }
+.refresh-values:disabled { opacity:.5; cursor:wait; }
+.sidebar nav .desktop-label { width:auto; flex:1; font-size:14px; line-height:1.3; }
+.plan-tabs { display:flex; justify-content:center; gap:8px; margin:22px auto; }
+.plan-tabs button { min-height:44px; padding:10px 20px; border:1px solid #cbded5; background:white; border-radius:12px; font:inherit; font-weight:600; cursor:pointer; }
+.plan-tabs button[aria-pressed=true] { background:#0b2c3c; color:white; border-color:#0b2c3c; }
+.chart-carousel { min-width:0; }
+.chart-carousel-controls,.chart-carousel-hint { display:none; }
+@media (max-width:720px) {
+  .desktop-label,.sidebar nav .desktop-label { display:none; }
+  .mobile-label { display:inline; }
+  .topbar { padding:10px 12px; gap:8px; }
+  .topbar h1 { font-size:18px; line-height:1.25; }
+  .topbar > div:first-child { flex:1; }
+  .topbar > div:first-child > p { display:none; }
+  .top-actions { display:flex; gap:6px; align-items:center; }
+  .top-actions .button { min-width:0; gap:6px; min-height:44px; padding:0 12px; font-size:14px; border-radius:12px; box-shadow:none; }
+  .top-actions .button::before { content:none; }
+  .sidebar { background:#fff; color:#314b5a; border-top:1px solid #d9e5df; height:calc(70px + env(safe-area-inset-bottom)); padding:5px 6px calc(5px + env(safe-area-inset-bottom)); box-shadow:0 -4px 18px #102e4110; }
+  .sidebar nav { gap:2px; grid-template-columns:repeat(5,minmax(0,1fr)); }
+  .sidebar nav button { height:58px; min-height:58px; padding:5px 1px; color:#3a5362; gap:5px; overflow-wrap:normal; border-radius:12px; }
+  .sidebar nav button.active { background:#e3f7ee; color:#006e50; }
+  .sidebar nav button .nav-icon { font-size:21px; line-height:1; }
+  .sidebar nav button .mobile-label { font-size:12px; font-weight:600; line-height:1.2; white-space:nowrap; }
+  .whatsapp-connect-card { gap:10px; padding:16px; margin-bottom:18px; }
+  .whatsapp-connect-card .whatsapp-logo { width:40px; height:40px; border-radius:12px; }
+  .whatsapp-connect-card > div > span { display:none; }
+  .whatsapp-connect-card h2 { font-size:17px; line-height:1.3; margin:0 0 5px; }
+  .whatsapp-connect-card p { font-size:14px; line-height:1.5; }
+  .whatsapp-connect-card .button { min-height:44px; font-size:14px; box-shadow:none; }
+  .overview-section-heading h2 { font-size:19px; }
+  .overview-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .overview-metric { padding:14px 12px; }
+  .overview-metric h3 { font-size:14px; }
+  .overview-metric > strong { font-size:clamp(19px,5.4vw,24px); overflow-wrap:anywhere; }
+  .overview-metric p { font-size:13px; }
+  .overview-metric:last-child { grid-column:1 / -1; }
+  .overview-balance { padding:20px; }
+  .overview-balance strong { font-size:32px; }
+  .overview-balance p,.overview-result { font-size:13px; }
+  .chart-carousel-controls { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; font-size:14px; font-weight:600; }
+  .chart-carousel-controls > div { display:flex; }
+  .chart-carousel-controls button { width:32px; min-height:44px; border:0; border-radius:9px; background:transparent; color:#46606d; font:inherit; }
+  .chart-carousel-controls button[aria-pressed=true] { background:#dff5eb; color:#00694a; }
+  .chart-carousel .overview-chart-grid { display:grid; grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:calc(100% - 18px); gap:12px; overflow-x:auto; scroll-snap-type:x mandatory; overscroll-behavior-x:contain; scrollbar-width:thin; padding:2px 0 10px; align-items:stretch; }
+  .chart-carousel .finance-card { scroll-snap-align:start; min-width:0; margin:0; }
+  .chart-carousel-hint { display:block; margin:6px 0 0; color:#476252; font-size:13px; }
+  .plans-page { padding:58px 14px 24px; }
+  .plans-page header .brand { margin-bottom:16px; }
+  .plans-page header .eyebrow { display:none; }
+  .plans-page header h1 { font-size:27px; margin:12px 0; }
+  .plans-page header p { font-size:16px; line-height:1.5; }
+  .plan-tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; position:sticky; top:0; z-index:3; background:#f5faf7; padding:10px 0; margin:10px 0; }
+  .plan-tabs button { padding:10px 2px; font-size:14px; border-radius:10px; }
+  .plans-grid { display:block; }
+  .plans-grid .plan-card { display:none; }
+  .plans-grid .plan-card.selected { display:block; width:100%; padding:22px 20px; min-height:0; }
+  .plan-card .plan-price { margin:18px 0; }
+  .checkout-bar { position:sticky; bottom:0; z-index:2; display:grid; gap:10px; padding:14px; margin-top:12px; background:#fff; box-shadow:0 -5px 20px #102e4110; }
+  .checkout-bar h2 { font-size:18px; margin:7px 0; }
+  .checkout-bar h2 small { font-size:13px; font-weight:400; }
+  .checkout-bar p { font-size:14px; line-height:1.4; margin:5px 0; }
+  .checkout-actions .button { width:100%; font-size:14px; min-height:44px; }
 }

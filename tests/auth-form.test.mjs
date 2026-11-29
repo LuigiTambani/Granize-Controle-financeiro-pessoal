@@ -33,5 +33,11 @@ for (const mode of ["login", "register"]) {
     assert.match(html, new RegExp(`autoComplete="${mode === "register" ? "new-password" : "current-password"}"`));
     assert.doesNotMatch(html, /ChatGPT|signin-with-chatgpt/i);
     assert.doesNotMatch(declaration.getText(tree), /localAuth|readOnly/);
+    if (mode === "register") {
+      assert.match(html, /type="tel"[^>]*name="phone"/);
+      assert.match(html.match(/<input[^>]*type="checkbox"[^>]*>/)?.[0] || "", /required/);
+      assert.match(html, /href="\/termos"/); assert.match(html, /href="\/privacidade"/);
+      assert.doesNotMatch(html.match(/<input[^>]*type="checkbox"[^>]*>/)?.[0] || "", /checked=""/);
+    } else assert.doesNotMatch(html, /name="phone"|type="checkbox"/);
   });
 }

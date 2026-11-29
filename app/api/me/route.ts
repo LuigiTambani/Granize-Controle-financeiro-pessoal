@@ -1,6 +1,7 @@
 import { ApiError, errorResponse, getD1, getProfileImages, getRequestUser, hasAppSession, isLocalRequest, requireApiUser, runtimeString, sessionCookie } from "../_lib/server";
 import { statusFor, stripeConfigured, stripeMode, subscriptionRow } from "../_lib/stripe";
 import { effectiveSubscription } from "../../lib/billing";
+import { registrationDetails } from "../../lib/registration";
 
 export async function GET(request: Request) {
   try {
@@ -47,8 +48,17 @@ export async function POST(request: Request) {
       fullName?: string; phone?: string; birthDate?: string; country?: string; currency?: string;
       financialGoal?: string; preferredSummaryDay?: number; monthlyBudget?: number;
       emailNotifications?: boolean; browserNotifications?: boolean; onboardingCompleted?: boolean;
-      completeProfile?: boolean; acceptTerms?: boolean; acceptPrivacy?: boolean;
+      completeProfile?: boolean; acceptTerms?: boolean; acceptPrivacy?: boolean; finalizeSignup?: boolean;
     };
+    if (payload.finalizeSignup) {
+      let details;
+      try { details = registrationDetails(payload); } catch (error) { throw new ApiError(400, (error as Error).message); }
+      const now = new Date().toISOString();
+      await getD1().prepare(`UPDATE users SET full_name = ?, phone = ?, onboarding_completed = 1, profile_completed = 1,
+        terms_accepted_at = COALESCE(terms_accepted_at, ?), privacy_accepted_at = COALESCE(privacy_accepted_at, ?),
+        updated_at = CURRENT_TIMESTAMP WHERE id = ?`).bind(details.fullName, details.phone, now, now, user.id).run();
+      return Response.json({ ok: true });
+    }
     const fullName = payload.fullName?.trim().slice(0, 100) || user.fullName || user.email.split("@")[0];
     const phone = payload.phone?.replace(/[^\d+() -]/g, "").trim().slice(0, 24) || "";
     const phoneDigits = phone.replace(/\D/g, "");

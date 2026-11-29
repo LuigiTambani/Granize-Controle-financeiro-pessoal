@@ -9,6 +9,7 @@ import CommandExamples from "./components/CommandExamples";
 import BillingPanel, { CheckoutConfirmation } from "./components/BillingPanel";
 import { isPaidPlan, paidPlans, type BillingStatus } from "./lib/billing";
 import { isOverviewMonth, overviewPeriod, type OverviewData } from "./lib/overview";
+import { fetchSession, startupView } from "./lib/session-state";
 
 type View = "landing" | "auth" | "plans" | "dashboard";
 type DashboardTab = "overview" | "transactions" | "shopping" | "reports" | "profile";
@@ -100,7 +101,7 @@ const plans = [
     note: "O melhor equilíbrio",
     features: [
       "Lançamentos ilimitados",
-      "Evolution API + n8n",
+      "Assistente no WhatsApp",
       "Suporte prioritário",
     ],
   },
@@ -299,6 +300,8 @@ function Auth({
   refresh: () => Promise<Session>;
 }) {
   const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [accepted, setAccepted] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -317,7 +320,7 @@ function Auth({
     try {
       await api(`/api/auth/${mode === "register" ? "register" : "login"}`, {
         method: "POST",
-        body: JSON.stringify({ fullName: name, email, password, plan: selectedPlan }),
+        body: JSON.stringify({ fullName: name, email, password, plan: selectedPlan, phone, acceptTerms: accepted, acceptPrivacy: accepted }),
       });
       const updatedSession = await refresh();
       if (!updatedSession.authenticated) throw new Error("Não foi possível iniciar a sessão. Tente entrar novamente.");
@@ -409,6 +412,9 @@ function Auth({
               placeholder="voce@exemplo.com"
             />
           </label>
+          {mode === "register" && <label>Telefone com DDD
+            <input required type="tel" name="phone" inputMode="tel" autoComplete="tel" minLength={10} maxLength={24} value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="(47) 99999-9999" />
+          </label>}
           <label>
               Senha
               <div className="password-field">
@@ -433,6 +439,10 @@ function Auth({
                 </button>
               </div>
           </label>
+          {mode === "register" && <label className="signup-consent">
+            <input required type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />
+            <span>Li e aceito os <a href="/termos" target="_blank" rel="noopener noreferrer">Termos de Uso</a> e a <a href="/privacidade" target="_blank" rel="noopener noreferrer">Política de Privacidade</a>.</span>
+          </label>}
           {error && (
             <div className="form-error" role="alert">
               {error}
@@ -444,7 +454,6 @@ function Auth({
               : mode === "register"
                 ? "Criar conta e continuar"
                 : "Entrar na Granize"}{" "}
-            <span>→</span>
           </button>
           {mode === "login" && (
             <button
@@ -459,6 +468,30 @@ function Auth({
       </section>
     </main>
   );
+}
+
+function SignupCompletion({ session, onDone }: { session: Session; onDone: () => Promise<void> }) {
+  const [name, setName] = useState(session.profile?.fullName || "");
+  const [phone, setPhone] = useState(session.profile?.phone || "");
+  const [accepted, setAccepted] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function submit(event: FormEvent) {
+    event.preventDefault(); setBusy(true); setError("");
+    try {
+      await api("/api/me", { method: "POST", body: JSON.stringify({ fullName: name, phone, acceptTerms: accepted, acceptPrivacy: accepted, finalizeSignup: true }) });
+      await onDone();
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Não foi possível concluir o cadastro."); }
+    finally { setBusy(false); }
+  }
+  return <main className="signup-completion flow-page"><form className="auth-panel" onSubmit={submit}>
+    <Brand /><h1>Só falta um passo</h1><p>Confirme seus dados para abrir seu painel.</p>
+    <label>Nome completo<input required minLength={2} maxLength={100} autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} /></label>
+    <label>Telefone com DDD<input required type="tel" inputMode="tel" autoComplete="tel" minLength={10} maxLength={24} placeholder="(47) 99999-9999" value={phone} onChange={(event) => setPhone(event.target.value)} /></label>
+    <label className="signup-consent"><input required type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} /><span>Li e aceito os <a href="/termos" target="_blank" rel="noopener noreferrer">Termos de Uso</a> e a <a href="/privacidade" target="_blank" rel="noopener noreferrer">Política de Privacidade</a>.</span></label>
+    {error && <p className="form-error" role="alert">{error}</p>}
+    <button className="button primary full" disabled={busy}>{busy ? "Salvando…" : "Concluir cadastro"}</button>
+  </form></main>;
 }
 
 function Plans({
@@ -521,17 +554,19 @@ function Plans({
         </span>
         <h1>Escolha o plano ideal</h1>
         <p>
-          O plano Grátis não vence e não precisa de cartão. Nos planos pagos,
-          o pagamento acontece em uma página segura. A Granize não recebe nem
-          armazena os dados do seu cartão.
+          Grátis para sempre ou mais recursos com uma assinatura. Escolha para comparar.
         </p>
       </header>
       {paymentCancelled && <p className="billing-cancelled" role="status">Você saiu do pagamento. Seu plano atual foi mantido e o plano Grátis continua disponível.</p>}
-      <section className="plans-grid">
+      <div className="plan-tabs" role="group" aria-label="Comparar planos">
+        {plans.map((plan) => <button key={plan.id} type="button" aria-pressed={selected === plan.id} onClick={() => setSelected(plan.id)}>{plan.name}</button>)}
+      </div>
+      <section className="plans-grid" aria-label="Detalhes dos planos">
         {plans.map((plan) => (
           <button
             key={plan.id}
             className={`plan-card ${selected === plan.id ? "selected" : ""}`}
+            aria-pressed={selected === plan.id}
             onClick={() => setSelected(plan.id)}
           >
             {plan.id === "trial" && (
@@ -570,7 +605,7 @@ function Plans({
                 ? "● Pagamento seguro"
                 : "● Pagamento em configuração"}
           </span>
-          <h2>Plano {plans.find((plan) => plan.id === selected)?.name}</h2>
+          <h2>{plans.find((plan) => plan.id === selected)?.name} · R$ {plans.find((plan) => plan.id === selected)?.price} <small>{plans.find((plan) => plan.id === selected)?.cycle}</small></h2>
           <p>
             {!accountReady
               ? "A criação da conta acontece na próxima etapa."
@@ -595,7 +630,6 @@ function Plans({
                 : isTrial
                   ? "Abrir meu painel"
                   : "Continuar para pagamento"}{" "}
-            <span>→</span>
           </button>
         </div>
       </section>
@@ -1269,12 +1303,12 @@ function WhatsAppCard({
         <h2>
           {linked
             ? "Seu WhatsApp está conectado"
-            : "Conecte seu número ao bot Granize"}
+            : "Conecte seu WhatsApp"}
         </h2>
         <p>
           {linked
             ? "Envie textos ou áudios para registrar lançamentos e consultar seu saldo."
-            : "Você receberá um QR Code exclusivo e temporário. Depois, poderá registrar receitas e despesas por texto ou áudio."}
+            : "Registre gastos e ganhos por mensagem ou áudio."}
         </p>
       </div>
       <button className="button whatsapp-button" onClick={onConnect}>
@@ -1283,9 +1317,8 @@ function WhatsAppCard({
           : !configured
             ? "Ver configuração"
             : botConnected
-              ? "Gerar meu QR Code"
+              ? "Conectar WhatsApp"
               : "Ver conexão"}{" "}
-        <b>→</b>
       </button>
     </section>
   );
@@ -1891,25 +1924,28 @@ function Dashboard({
     <main className="app-shell">
       <aside className="sidebar">
         <Brand inverse />
-        <nav>
+        <nav aria-label="Navegação principal">
           {(
             ["overview", "transactions", "shopping", "reports", "profile"] as DashboardTab[]
           ).map((item) => {
             const labels = {
-              overview: ["⌂", "Visão geral"],
-              transactions: ["↕", "Lançamentos"],
-              shopping: ["☷", "Lista de compras"],
-              reports: ["▤", "Relatórios"],
-              profile: ["◎", "Perfil"],
+              overview: ["⌂", "Visão geral", "Início"],
+              transactions: ["↕", "Lançamentos", "Extrato"],
+              shopping: ["☷", "Lista de compras", "Compras"],
+              reports: ["▤", "Relatórios", "Relatórios"],
+              profile: ["◎", "Perfil", "Perfil"],
             };
             return (
               <button
                 key={item}
                 className={tab === item ? "active" : ""}
+                aria-label={labels[item][1]}
+                aria-current={tab === item ? "page" : undefined}
                 onClick={() => setTab(item)}
               >
-                <span>{labels[item][0]}</span>
-                {labels[item][1]}
+                <span className="nav-icon" aria-hidden="true">{labels[item][0]}</span>
+                <span className="desktop-label">{labels[item][1]}</span>
+                <span className="mobile-label">{labels[item][2]}</span>
               </button>
             );
           })}
@@ -1942,12 +1978,18 @@ function Dashboard({
           </div>
           <div className="top-actions">
             {(tab === "overview" || tab === "transactions") && (
+              <>
+              <button type="button" className="refresh-values" aria-label="Atualizar valores" title="Atualizar valores" disabled={loading} onClick={() => void loadTransactions()}>
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5" /><path d="M5.5 8a7 7 0 0 1 11.6-2L20 9M4 15l2.9 3A7 7 0 0 0 18.5 16" /></svg>
+              </button>
               <button
                 className="button primary compact"
+                aria-label="Novo lançamento"
                 onClick={() => setEditing(null)}
               >
-                ＋ Novo lançamento
+                <span aria-hidden="true">+</span><span className="desktop-label">Novo lançamento</span><span className="mobile-label">Lançar</span>
               </button>
+              </>
             )}
           </div>
         </header>
@@ -2144,19 +2186,14 @@ export default function Home() {
   const [authMode, setAuthMode] = useState<"register" | "login">("login");
   const [selectedPlan, setSelectedPlan] = useState<PlanId>("trial");
   const [session, setSession] = useState<Session | null>(null);
-  const [promptProfileCompletion, setPromptProfileCompletion] = useState(false);
+  const [checkingSession, setCheckingSession] = useState(true);
+  const [sessionError, setSessionError] = useState("");
   const [checkoutSessionId, setCheckoutSessionId] = useState<string | null>(null);
   const [paymentCancelled, setPaymentCancelled] = useState(false);
   const refreshSession = useCallback(async () => {
-    try {
-      const next = await api<Session>("/api/me");
-      setSession(next);
-      return next;
-    } catch {
-      const next = { authenticated: false } as Session;
-      setSession(next);
-      return next;
-    }
+    const next = await fetchSession<Session>();
+    setSession(next);
+    return next;
   }, []);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -2167,22 +2204,12 @@ export default function Home() {
         setView("plans");
         return;
       }
-      if (
-        next.authenticated &&
-        (params.get("checkout") === "success" ||
-          params.get("view") === "dashboard" ||
-          params.get("google") === "success")
-      ) {
-        setPromptProfileCompletion(params.get("complete_profile") === "1");
+      if (next.authenticated) {
         if (params.get("checkout") === "success") setCheckoutSessionId(params.get("session_id"));
         if (params.get("billing") === "refresh") void api("/api/billing/status?refresh=1").then(() => refreshSession()).catch(() => undefined);
         setView("dashboard");
-      } else if (params.get("google") === "account_missing") setView("plans");
-      else if (["failed", "not_configured"].includes(params.get("google") || "")) {
-        setAuthMode("login");
-        setView("auth");
-      }
-    });
+      } else setView(startupView(false, params));
+    }).catch(() => setSessionError("Não foi possível verificar seu acesso. Sua conta não foi desconectada. Tente novamente.")).finally(() => setCheckingSession(false));
   }, [refreshSession]);
   useEffect(() => {
     if (session && !session.authenticated && view === "dashboard")
@@ -2196,6 +2223,12 @@ export default function Home() {
     await refreshSession();
     setView("landing");
   }
+  if (checkingSession || sessionError) return <main className="session-loading"><Brand /><p role="status">{sessionError || "Abrindo seu espaço…"}</p>{sessionError && <button className="button primary" onClick={() => window.location.reload()}>Tentar novamente</button>}</main>;
+  if (session?.authenticated && !session.profile?.profileCompleted && (view === "dashboard" || view === "plans")) return <SignupCompletion session={session} onDone={async () => {
+    await refreshSession();
+    const url = new URL(window.location.href); url.searchParams.delete("complete_profile");
+    window.history.replaceState(null, "", url.pathname + url.search);
+  }} />;
   if (view === "auth")
     return (
       <Auth
@@ -2228,7 +2261,6 @@ export default function Home() {
         session={session}
         refreshSession={refreshSession}
         onExit={logout}
-        startProfileCompletion={promptProfileCompletion}
         onPlans={() => { setPaymentCancelled(false); setView("plans"); }}
         checkoutSessionId={checkoutSessionId}
         onCheckoutClose={() => {

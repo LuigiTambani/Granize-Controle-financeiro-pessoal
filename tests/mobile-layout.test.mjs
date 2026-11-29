@@ -23,3 +23,18 @@ test("layout móvel usa fluxo natural, campos legíveis e respeita áreas segura
   assert.match(layout, /viewportFit: "cover"/);
   assert.doesNotMatch(layout, /userScalable:\s*false|maximumScale:\s*1/);
 });
+
+test("celular mantém planos acessíveis no topo e gráficos com rolagem horizontal", async () => {
+  const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  const page = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
+  const charts = await readFile(new URL("../app/components/FinancialOverview.tsx", import.meta.url), "utf8");
+  assert.match(page, /className="plan-tabs" role="group" aria-label="Comparar planos"/);
+  assert.match(styles, /\.plan-tabs \{[^}]*grid-template-columns:repeat\(4,[^}]*position:sticky/);
+  assert.match(styles, /\.plans-grid \.plan-card\.selected \{ display:block/);
+  assert.match(styles, /grid-auto-flow:column;[^}]*overflow-x:auto; scroll-snap-type:x mandatory/);
+  assert.match(charts, /aria-label="Escolher gráfico"/);
+  assert.match(charts, /prefers-reduced-motion: reduce/);
+  assert.match(page, /aria-label="Atualizar valores"/);
+  assert.match(page, /"Início"/); assert.match(page, /"Compras"/);
+  assert.doesNotMatch(styles, /content:"\+ Novo"/);
+});

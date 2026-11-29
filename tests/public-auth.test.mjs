@@ -35,20 +35,41 @@ test("cadastro e login no domínio público criam e revogam sessões sem confiar
   await server.ensureSchema();
   sqlite.exec("CREATE TABLE auth_attempts (key TEXT PRIMARY KEY, attempts INTEGER NOT NULL, expires_at INTEGER NOT NULL)");
   const authUrl = await compile("app/api/auth/_lib.ts", {"../_lib/server":serverUrl});
-  const imports = {"../../_lib/server":serverUrl,"../_lib":authUrl};
+  const imports = {"../../_lib/server":serverUrl,"../_lib":authUrl,"../../../lib/registration":await compile("app/lib/registration.ts", {})};
   const signup = await import(await compile("app/api/auth/register/route.ts", imports));
   const login = await import(await compile("app/api/auth/login/route.ts", imports));
   const logout = await import(await compile("app/api/auth/logout/route.ts", imports));
+  const profileRoute = await import(await compile("app/api/me/route.ts", {
+    "../_lib/server":serverUrl,
+    "../_lib/stripe":dataUrl("export const statusFor=()=>({}); export const stripeConfigured=()=>false; export const stripeMode=()=> 'test'; export const subscriptionRow=async()=>null;"),
+    "../../lib/billing":await compile("app/lib/billing.ts", {}),
+    "../../lib/registration":await compile("app/lib/registration.ts", {}),
+  }));
   const request = (path, body, headers = {}) => new Request(`https://granize.example${path}`, {
     method:"POST",headers:{"content-type":"application/json",origin:"https://granize.example",...headers},body:JSON.stringify(body),
   });
   try {
-    const response = await signup.POST(request("/api/auth/register", {fullName:"Conta Teste",email:"user@example.invalid",password:"Senha-teste-123"}));
+    const payload = {fullName:"Conta Teste",email:"user@example.invalid",password:"Senha-teste-123",phone:"(47) 99999-1234",acceptTerms:true,acceptPrivacy:true};
+    assert.equal((await signup.POST(request("/api/auth/register", {...payload,acceptPrivacy:false}))).status,400);
+    assert.equal((await signup.POST(request("/api/auth/register", {...payload,phone:""}))).status,400);
+    assert.equal(sqlite.prepare("SELECT count(*) AS count FROM users").get().count,0);
+    const response = await signup.POST(request("/api/auth/register", payload));
     assert.equal(response.status,201);
     const cookie = response.headers.get("set-cookie");
     assert.match(cookie,/HttpOnly/); assert.match(cookie,/Secure/); assert.match(cookie,/SameSite=Lax/);
     const user = await server.getRequestUser(new Request("https://granize.example/api/me",{headers:{cookie}}));
     assert.equal(user.email,"user@example.invalid");
+    const saved = sqlite.prepare("SELECT phone, profile_completed, terms_accepted_at, privacy_accepted_at FROM users WHERE id = ?").get(user.id);
+    assert.equal(saved.phone,payload.phone); assert.equal(saved.profile_completed,1);
+    assert.ok(saved.terms_accepted_at); assert.ok(saved.privacy_accepted_at);
+    sqlite.prepare("UPDATE users SET profile_completed=0, monthly_budget_cents=99000, email_notifications=1 WHERE id=?").run(user.id);
+    const completionRequest = (data, headers={cookie}) => request("/api/me",{...payload,finalizeSignup:true,...data},headers);
+    assert.equal((await profileRoute.POST(completionRequest({acceptTerms:false}))).status,400);
+    assert.equal((await profileRoute.POST(completionRequest({},{}))).status,401);
+    assert.equal((await profileRoute.POST(completionRequest({}))).status,200);
+    const completed = sqlite.prepare("SELECT profile_completed, monthly_budget_cents, email_notifications, terms_accepted_at FROM users WHERE id=?").get(user.id);
+    assert.equal(completed.profile_completed,1); assert.equal(completed.monthly_budget_cents,99000); assert.equal(completed.email_notifications,1);
+    assert.equal(completed.terms_accepted_at,saved.terms_accepted_at);
     assert.equal(await server.getRequestUser(new Request("https://granize.example/api/me",{headers:{"oai-authenticated-user-id":user.id,"oai-authenticated-user-email":user.email}})),null);
     assert.equal((await login.POST(request("/api/auth/login",{email:user.email,password:"errada"}))).status,401);
     assert.equal((await login.POST(request("/api/auth/login",{email:user.email,password:"Senha-teste-123"},{origin:"https://other.example"}))).status,403);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { isOverviewMonth, overviewPeriod, type OverviewData } from "../lib/overview";
 
 function money(cents: number) {
@@ -146,7 +146,7 @@ export function OverviewMonthSelector({ month, onChange }: { month: string; onCh
     if (isOverviewMonth(shifted)) onChange(shifted);
   }
   return <div className="overview-section-heading">
-    <h2>Um olhar sobre seu mês</h2>
+    <h2>Seu mês</h2>
     <div className="overview-month-controls" role="group" aria-label="Selecionar mês do painel">
       <button type="button" className="overview-month-arrow" aria-label="Mês anterior" onClick={() => shiftMonth(-1)} disabled={month === "1000-01"}>‹</button>
       <label className="overview-month">
@@ -156,6 +156,28 @@ export function OverviewMonthSelector({ month, onChange }: { month: string; onCh
       <button type="button" className="overview-month-arrow" aria-label="Próximo mês" onClick={() => shiftMonth(1)} disabled={month === "9999-12"}>›</button>
     </div>
   </div>;
+}
+
+function ChartCarousel({ children }: { children: ReactNode }) {
+  const track = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState(0);
+  const names = ["Histórico", "Entradas e saídas", "Saldo diário", "Maiores gastos"];
+  function select(index: number) {
+    const container = track.current;
+    const card = container?.children[index] as HTMLElement | undefined;
+    if (container && card) container.scrollTo({ left: card.offsetLeft - (container.children[0] as HTMLElement).offsetLeft, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }
+  return <section className="chart-carousel" aria-label="Gráficos financeiros">
+    <div className="chart-carousel-controls"><span>Explore os gráficos</span><div role="group" aria-label="Escolher gráfico">{names.map((name, index) => <button type="button" key={name} aria-label={name} aria-pressed={active === index} onClick={() => select(index)}><span />{index + 1}</button>)}</div></div>
+    <div className="overview-chart-grid" ref={track} onScroll={() => {
+      const container = track.current;
+      if (!container) return;
+      const first = container.children[0] as HTMLElement;
+      const distances = Array.from(container.children, (card) => Math.abs((card as HTMLElement).offsetLeft - first.offsetLeft - container.scrollLeft));
+      setActive(distances.indexOf(Math.min(...distances)));
+    }}>{children}</div>
+    <p className="chart-carousel-hint" aria-live="polite">{names[active]} · Deslize para ver mais</p>
+  </section>;
 }
 
 export default function FinancialOverview({ data, loading, budget, onProfile, onAdd, onViewAll }: {
@@ -187,7 +209,7 @@ export default function FinancialOverview({ data, loading, budget, onProfile, on
       <article className="overview-metric"><div><span className="finance-icon savings"><Icon name="savings" /></span><h3>Quanto sobrou</h3></div><strong className={balance < 0 ? "finance-expense" : ""}>{savingsRate === null ? "—" : `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(savingsRate)}%`}</strong><p>{savingsRate === null ? "Registre uma receita para calcular" : balance < 0 ? "Suas despesas estão acima da renda" : "da sua receita ficou disponível"}</p><small>{savingsRate === null ? "O indicador considera este mês" : balance < 0 ? `Faltaram ${money(-balance)} no mês` : `${money(balance)} após as despesas`}</small></article>
     </section>
     {!totalCount && <div className="overview-first-step"><div><b>Seu próximo passo é simples</b><p>Registre uma receita ou despesa para dar vida aos gráficos.</p></div><button className="button primary" onClick={onAdd}>Adicionar lançamento <span aria-hidden="true">+</span></button></div>}
-    <section className="overview-chart-grid" aria-label="Gráficos financeiros"><MonthlyChart key={`months-${data.month}`} data={data} /><Distribution data={data} /><BalanceChart key={`days-${data.month}`} data={data} /><LargestExpenses data={data} onViewAll={onViewAll} /></section>
+    <ChartCarousel><MonthlyChart key={`months-${data.month}`} data={data} /><Distribution data={data} /><BalanceChart key={`days-${data.month}`} data={data} /><LargestExpenses data={data} onViewAll={onViewAll} /></ChartCarousel>
     <section className={`overview-budget ${budgetExceeded ? "exceeded" : ""}`} aria-label="Orçamento mensal">
       <span className="finance-icon savings"><Icon name="savings" /></span>
       <div><h2>{budget ? "Seu orçamento do mês" : "Dê um limite aos seus gastos"}</h2><p>{budget ? `${money(totals.expenseCents)} gastos de ${money(budget)} planejados` : "Defina um orçamento no perfil e acompanhe quanto ainda pode gastar."}</p>{budget > 0 && <div className="overview-budget-track" role="progressbar" aria-label="Orçamento utilizado" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round(budgetPercent))} aria-valuetext={`${Math.round(budgetPercent)}% utilizado`}><i style={{ width: `${Math.min(100, budgetPercent)}%` }} /></div>}</div>
