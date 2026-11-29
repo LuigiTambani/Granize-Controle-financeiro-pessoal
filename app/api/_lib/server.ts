@@ -109,6 +109,7 @@ export async function ensureSchema() {
       "ALTER TABLE users ADD COLUMN terms_accepted_at TEXT",
       "ALTER TABLE users ADD COLUMN privacy_accepted_at TEXT",
       "ALTER TABLE transactions ADD COLUMN transaction_time TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE transactions ADD COLUMN category TEXT NOT NULL DEFAULT ''",
       "ALTER TABLE subscriptions ADD COLUMN cancel_at_period_end INTEGER NOT NULL DEFAULT 0",
       "ALTER TABLE subscriptions ADD COLUMN stripe_mode TEXT",
       "ALTER TABLE subscriptions ADD COLUMN stripe_event_created INTEGER NOT NULL DEFAULT 0",

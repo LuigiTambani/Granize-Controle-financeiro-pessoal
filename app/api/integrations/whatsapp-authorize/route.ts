@@ -1,5 +1,7 @@
 import { ApiError, ensureSchema, errorResponse, getD1, runtimeString, sha256 } from "../../_lib/server";
 import { normalizeWhatsAppPhone, requireActiveWhatsAppAccess, subscriptionAllowsBot } from "../_lib/whatsapp-access";
+import { subscriptionRow, stripeMode } from "../../_lib/stripe";
+import { effectiveSubscription } from "../../../lib/billing";
 
 function firstName(name: string) {
   return name.trim().split(/\s+/)[0] || "";
@@ -22,15 +24,14 @@ export async function POST(request: Request) {
     const codeMatch = text.toUpperCase().match(/^\s*(?:VINCULAR|CONECTAR)\s+([A-Z2-9]{8})\s*$/);
     if (codeMatch) {
       const token = await db.prepare(`
-        SELECT tokens.id, tokens.user_id AS userId, users.full_name AS fullName,
-          COALESCE(subscriptions.status, 'inactive') AS subscriptionStatus
+        SELECT tokens.id, tokens.user_id AS userId, users.full_name AS fullName
         FROM whatsapp_link_tokens AS tokens
         JOIN users ON users.id = tokens.user_id
-        LEFT JOIN subscriptions ON subscriptions.user_id = tokens.user_id
         WHERE tokens.token_hash = ? AND tokens.used_at IS NULL AND tokens.expires_at > ?
-      `).bind(await sha256(codeMatch[1]), new Date().toISOString()).first<{ id: string; userId: string; fullName: string; subscriptionStatus: string }>();
+      `).bind(await sha256(codeMatch[1]), new Date().toISOString()).first<{ id: string; userId: string; fullName: string }>();
       if (!token) return Response.json({ authorized: false, action: "link_invalid", responseText: "Esse código expirou ou já foi utilizado. Gere um novo QR Code no painel da Granize." });
-      if (!subscriptionAllowsBot(token.subscriptionStatus)) {
+      const subscription = effectiveSubscription(await subscriptionRow(token.userId), stripeMode());
+      if (!subscriptionAllowsBot(subscription.status)) {
         return Response.json({ authorized: false, action: "subscription_inactive", responseText: "Seu acesso ao bot não está ativo. Entre no painel da Granize para escolher ou renovar seu plano." });
       }
       const occupied = await db.prepare("SELECT user_id AS userId FROM whatsapp_user_links WHERE phone = ? AND user_id <> ?").bind(phone, token.userId).first();

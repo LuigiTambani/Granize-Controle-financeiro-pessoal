@@ -6,6 +6,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import { parseShoppingCommand } from "../app/lib/shopping.ts";
+import { interpretFinancialMessage } from "../app/lib/financial-message.ts";
 
 const source = await readFile(new URL("../app/components/CommandExamples.tsx", import.meta.url), "utf8");
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText
@@ -40,15 +41,14 @@ test("carrossel mantém pausa por foco ou mouse e respeita movimento reduzido", 
 
 test("todos os exemplos são aceitos pelos interpretadores atuais do WhatsApp", async () => {
   const workflow = await readWhatsappWorkflow();
-  const financial = ["Entender comando", "Interpretar variações", "Finalizar lançamento"].map((name) => new Function("$json", workflow.nodes.find((node) => node.name === name).parameters.jsCode));
+  assert.equal(workflow.nodes.find((node) => node.name === "Entender comando").type, "n8n-nodes-base.httpRequest");
   for (const group of commandGroups) for (const command of group.commands) {
     const shopping = parseShoppingCommand(command);
     if (group.id === "shopping") {
       assert.ok(shopping && shopping.action !== "help", command);
     } else {
       assert.equal(shopping, null, command);
-      let data = { text: command, inputType: "text" };
-      for (const interpret of financial) data = interpret(data)[0].json;
+      const data = interpretFinancialMessage({ text: command, inputType: "text" });
       assert.ok(["transaction", "summary"].includes(data.action), command);
       if (command === "Acabei de ganhar 5 mil reais") assert.equal(data.amount, 5000);
     }

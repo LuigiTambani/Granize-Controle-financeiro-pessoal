@@ -38,6 +38,7 @@ export const transactions = sqliteTable("transactions", {
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   type: text("type", { enum: ["income", "expense"] }).notNull(),
   description: text("description").notNull(),
+  category: text("category").notNull().default(""),
   amountCents: integer("amount_cents").notNull(),
   transactionDate: text("transaction_date").notNull(),
   transactionTime: text("transaction_time").notNull().default(""),

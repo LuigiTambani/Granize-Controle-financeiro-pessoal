@@ -18,6 +18,7 @@ type Transaction = {
   id: string;
   type: TransactionType;
   description: string;
+  category: string;
   amountCents: number;
   transactionDate: string;
   transactionTime: string;
@@ -617,6 +618,7 @@ function TransactionModal({
   const [description, setDescription] = useState(
     transaction?.description || "",
   );
+  const [category, setCategory] = useState(transaction?.category || "");
   const [amount, setAmount] = useState(
     transaction
       ? (transaction.amountCents / 100).toFixed(2).replace(".", ",")
@@ -644,6 +646,7 @@ function TransactionModal({
           body: JSON.stringify({
             type,
             description,
+            category,
             amount: amountValue(amount),
             transactionDate: date,
             transactionTime: time,
@@ -726,6 +729,10 @@ function TransactionModal({
             />
           </label>
         </div>
+        <label>
+          Categoria <small>Opcional</small>
+          <input maxLength={60} value={category} onChange={(event) => setCategory(event.target.value)} placeholder="Sem categoria" />
+        </label>
         {error && <div className="form-error">{error}</div>}
         <button className="button primary full" disabled={busy}>
           {busy ? "Salvando..." : "Salvar lançamento"}
@@ -1702,6 +1709,7 @@ function TransactionPanel({
                 <small>
                   {formatDate(transaction.transactionDate)} às {transaction.transactionTime || "--:--"} ·{" "}
                   {transaction.source === "whatsapp" ? "WhatsApp" : "Manual"}
+                  {" · "}{transaction.category || "Sem categoria"}
                 </small>
               </div>
               <strong className={transaction.type}>

@@ -1,4 +1,6 @@
 import { ApiError, errorResponse, normalizeEvolutionUrl, runtimeString } from "../../_lib/server";
+import { requireActiveWhatsAppAccess } from "../_lib/whatsapp-access";
+import { transcribeAudio, TranscriptionError } from "../_lib/transcription";
 
 const MAX_AUDIO_BYTES = 15 * 1024 * 1024;
 
@@ -17,42 +19,37 @@ export async function POST(request: Request) {
     const expected = runtimeString("N8N_SHARED_SECRET");
     if (!expected || request.headers.get("x-granize-secret") !== expected) throw new ApiError(401, "Integração não autorizada.");
 
-    const payload = await request.json() as { instanceName?: string; message?: Record<string, unknown> };
-    if (!payload.instanceName || !payload.message) throw new ApiError(400, "Mensagem de áudio incompleta.");
+    const payload = await request.json() as { instanceName?: string; phone?: string; message?: Record<string, unknown> };
+    if (!payload.instanceName || !payload.message || !payload.phone) throw new ApiError(400, "Mensagem de áudio incompleta.");
+    const access = await requireActiveWhatsAppAccess(payload.phone);
+    if (!access.allowed) throw new ApiError(403, "WhatsApp não autorizado.");
 
     const evolutionUrl = normalizeEvolutionUrl(runtimeString("EVOLUTION_API_URL"));
     const evolutionKey = runtimeString("EVOLUTION_API_KEY");
     const whisperUrl = normalizeEvolutionUrl(runtimeString("WHISPER_API_URL"));
-    if (!evolutionUrl || !evolutionKey || !whisperUrl) throw new ApiError(503, "Transcrição de áudio ainda não configurada.");
+    const groqKey = runtimeString("GROQ_API_KEY");
+    if (!evolutionUrl || !evolutionKey) throw new ApiError(503, "A conexão do WhatsApp não está disponível agora.");
+    if (!groqKey && !whisperUrl) throw new TranscriptionError("A transcrição de áudio ainda não está disponível. Envie o lançamento por texto por enquanto.");
 
     const mediaResponse = await fetch(`${evolutionUrl}/chat/getBase64FromMediaMessage/${encodeURIComponent(payload.instanceName)}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", apikey: evolutionKey },
       body: JSON.stringify({ message: payload.message }),
+      signal: AbortSignal.timeout(15000),
     });
     const media = await mediaResponse.json().catch(() => ({})) as Record<string, unknown>;
-    if (!mediaResponse.ok) throw new ApiError(502, typeof media.message === "string" ? media.message : "Não foi possível baixar o áudio do WhatsApp.");
+    if (!mediaResponse.ok) throw new ApiError(502, "Não foi possível baixar o áudio do WhatsApp. Tente enviar novamente.");
 
     const base64 = typeof media.base64 === "string" ? media.base64 : "";
     const mimeType = typeof media.mimetype === "string" && media.mimetype.startsWith("audio/") ? media.mimetype : "audio/ogg";
     const fileName = typeof media.fileName === "string" && media.fileName ? media.fileName : "audio-whatsapp.ogg";
     const bytes = decodeBase64(base64);
-    const audioBuffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-
-    const form = new FormData();
-    form.append("file", new Blob([audioBuffer], { type: mimeType }), fileName);
-    form.append("language", "pt");
-    form.append("model", runtimeString("WHISPER_MODEL") || "Systran/faster-whisper-small");
-    form.append("response_format", "json");
-
-    const transcriptionResponse = await fetch(`${whisperUrl}/v1/audio/transcriptions`, { method: "POST", body: form });
-    const result = await transcriptionResponse.json().catch(() => ({})) as Record<string, unknown>;
-    if (!transcriptionResponse.ok) throw new ApiError(502, typeof result.detail === "string" ? result.detail : "Não foi possível transcrever o áudio.");
-    const text = typeof result.text === "string" ? result.text.trim() : "";
-    if (!text) throw new ApiError(422, "Não consegui entender o áudio. Tente falar mais perto do microfone.");
+    const text = await transcribeAudio(bytes, mimeType, fileName, { groqKey, whisperUrl, whisperModel: runtimeString("WHISPER_MODEL") });
 
     return Response.json({ text });
   } catch (error) {
-    return errorResponse(error);
+    if (error instanceof ApiError && [401, 403].includes(error.status)) return errorResponse(error);
+    const message = error instanceof TranscriptionError || error instanceof ApiError ? error.message : "Não consegui processar o áudio. Tente novamente ou envie o lançamento por texto. Nada foi registrado.";
+    return Response.json({ text: "", transcriptionError: message }, { headers: { "Cache-Control": "no-store" } });
   }
 }

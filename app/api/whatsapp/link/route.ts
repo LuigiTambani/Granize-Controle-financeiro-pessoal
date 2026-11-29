@@ -1,6 +1,8 @@
 import QRCode from "qrcode";
 import { ApiError, ensureSchema, errorResponse, getD1, requireApiUser, sha256 } from "../../_lib/server";
 import { normalizeWhatsAppPhone, subscriptionAllowsBot } from "../../integrations/_lib/whatsapp-access";
+import { subscriptionRow, stripeMode } from "../../_lib/stripe";
+import { effectiveSubscription } from "../../../lib/billing";
 
 const LINK_MINUTES = 10;
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -14,7 +16,7 @@ function linkCode() {
 async function accountState(userId: string) {
   const db = getD1();
   const profile = await db.prepare("SELECT profile_completed AS profileCompleted FROM users WHERE id = ?").bind(userId).first<{ profileCompleted: number }>();
-  const subscription = await db.prepare("SELECT plan, status FROM subscriptions WHERE user_id = ?").bind(userId).first<{ plan: string; status: string }>();
+  const subscription = effectiveSubscription(await subscriptionRow(userId), stripeMode());
   const bot = await db.prepare("SELECT instance_name AS instanceName, status, phone FROM whatsapp_bot_connections WHERE id = 'primary'").first<{ instanceName: string; status: string; phone: string | null }>();
   const link = await db.prepare("SELECT phone, verified_at AS verifiedAt FROM whatsapp_user_links WHERE user_id = ?").bind(userId).first<{ phone: string; verifiedAt: string }>();
   return { profile, subscription, bot, link };
