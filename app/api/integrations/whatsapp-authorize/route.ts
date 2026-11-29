@@ -12,6 +12,7 @@ export async function POST(request: Request) {
     const payload = await request.json() as { phone?: string; text?: string; instanceName?: string };
     const phone = normalizeWhatsAppPhone(payload.phone || "");
     const text = String(payload.text || "").trim();
+    const siteUrl = runtimeString("APP_URL") || "https://granize.netlify.app";
     if (phone.length < 12 || phone.length > 13) throw new ApiError(400, "Número do WhatsApp inválido.");
 
     const db = getD1();
@@ -45,15 +46,15 @@ export async function POST(request: Request) {
         authorized: false,
         action: "link_success",
         userId: token.userId,
-        responseText: whatsappWelcome(token.fullName),
+        responseText: whatsappWelcome(token.fullName, siteUrl),
       });
     }
 
     const access = await requireActiveWhatsAppAccess(phone);
     if (!access.allowed) {
       const responseText = access.reason === "subscription_inactive"
-        ? "Seu acesso ao bot não está ativo. Confira sua conta no site: https://granize.netlify.app. Nenhum lançamento foi registrado."
-        : "👋 Olá! Sou a Granize, seu assistente de finanças e lista de compras.\n\nPara começar:\n1. Entre na sua conta em https://granize.netlify.app.\n2. Abra “Conectar WhatsApp” no painel.\n3. Leia seu QR Code ou abra a conversa e envie a mensagem VINCULAR com o código temporário.\n\nNão envie sua senha por aqui. Depois do vínculo, vou explicar como registrar gastos, receitas e produtos.";
+        ? `Seu acesso ao bot não está ativo. Confira sua conta no site: ${siteUrl}. Nenhum lançamento foi registrado.`
+        : `👋 Olá! Sou a Granize, seu assistente de finanças e lista de compras.\n\nPara começar:\n1. Entre na sua conta em ${siteUrl}.\n2. Abra “Conectar WhatsApp” no painel.\n3. Leia seu QR Code ou abra a conversa e envie a mensagem VINCULAR com o código temporário.\n\nNão envie sua senha por aqui. Depois do vínculo, vou explicar como registrar gastos, receitas e produtos.`;
       return Response.json({ authorized: false, action: access.reason, responseText });
     }
     return Response.json({ authorized: true, action: "continue", userId: access.access.userId, fullName: access.access.fullName });

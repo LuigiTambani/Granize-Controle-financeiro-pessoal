@@ -38,6 +38,6 @@
     "**/*.mts"
   ],
   "exclude": [
-    "node_modules", "work", "outputs", "output", "tmp", "dist", ".netlify"
+    "node_modules", "work", "outputs", "output", "tmp", "dist", ".netlify", ".cloudflare", ".wrangler"
   ]
 }

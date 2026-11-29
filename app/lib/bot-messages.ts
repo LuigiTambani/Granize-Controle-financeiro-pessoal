@@ -39,7 +39,7 @@ Outros períodos e relatórios estão disponíveis no site.
 
 Envie *ajuda*, *ajuda com compras* ou *ajuda com categorias* quando precisar.`;
 
-export function whatsappWelcome(name: string) {
+export function whatsappWelcome(name: string, siteUrl = "https://granize.netlify.app") {
   const firstName = name.trim().split(/\s+/)[0].replace(/[*_~`]/g, "");
-  return `✅ *WhatsApp conectado${firstName ? `, ${firstName}` : ""}!*\n\nBem-vindo à Granize! Seu número já está vinculado à sua conta.\n\n${BOT_GUIDE}\n\nConfira os valores na confirmação que eu enviar. Se algo estiver incorreto, edite o lançamento no site: https://granize.netlify.app`;
+  return `✅ *WhatsApp conectado${firstName ? `, ${firstName}` : ""}!*\n\nBem-vindo à Granize! Seu número já está vinculado à sua conta.\n\n${BOT_GUIDE}\n\nConfira os valores na confirmação que eu enviar. Se algo estiver incorreto, edite o lançamento no site: ${siteUrl}`;
 }

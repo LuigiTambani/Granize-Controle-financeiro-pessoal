@@ -42,6 +42,7 @@ yarn-error.log*
 /output/
 /tmp/
 /.netlify/
+/.cloudflare/
 /supabase/.temp/
 /Configurar-Gmail.ps1
 /Configurar-Google.ps1

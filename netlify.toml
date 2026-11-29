@@ -9,6 +9,24 @@
 [[plugins]]
   package = "@netlify/plugin-nextjs"
 
+[[redirects]]
+  from = "/"
+  to = "https://granize.pages.dev/"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "/termos"
+  to = "https://granize.pages.dev/termos"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "/privacidade"
+  to = "https://granize.pages.dev/privacidade"
+  status = 302
+  force = true
+
 [[headers]]
   for = "/api/*"
   [headers.values]
