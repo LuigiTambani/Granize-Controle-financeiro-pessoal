@@ -1,3 +1,5 @@
+import { BOT_GUIDE, CATEGORY_HELP, SHOPPING_HELP } from "./bot-messages.ts";
+
 export type FinancialType = "income" | "expense";
 export type MessageInput = { text: string; inputType?: string; instanceName?: string; phone?: string; externalId?: string; transcriptionError?: string };
 export type FinancialCommand = MessageInput & {
@@ -106,6 +108,33 @@ function categoryNamedIn(text: string, type: FinancialType) {
   return [...matches];
 }
 
+function categoryFromContext(text: string, type: FinancialType) {
+  const rules: [RegExp, string][] = type === "expense" ? [
+    [/\b(?:supermercado|mercado|restaurante|ifood|padaria|lanchonete|lanche|almoco|jantar|pizza|hamburguer|cafe da manha|acougue|hortifruti|leite|arroz|feijao|alimentos?)\b/g, "Alimentação"],
+    [/\b(?:uber|taxi|onibus|metro|passagem|estacionamento|pedagio|corrida de aplicativo)\b/g, "Transporte"],
+    [/\b(?:farmacia|remedios?|medicamentos?|consulta medica|medico|dentista|exame|hospital|plano de saude)\b/g, "Saúde"],
+    [/\b(?:faculdade|escola|curso|mensalidade escolar|material escolar|livros?|universidade)\b/g, "Educação"],
+    [/\b(?:condominio|conta de (?:agua|luz|energia|gas|internet)|energia eletrica|internet residencial|reparo da casa)\b/g, "Moradia"],
+    [/\b(?:netflix|spotify|prime video|disney|hbo|max streaming|streaming)\b/g, "Assinaturas"],
+    [/\b(?:cinema|teatro|show|ingresso|parque|videogame)\b/g, "Lazer"],
+    [/\b(?:roupas?|camisa|camiseta|calca|vestido|tenis|sapatos?|calcados?)\b/g, "Vestuário"],
+    [/\b(?:barbeiro|barbearia|cabeleireiro|salao de beleza|manicure|corte de cabelo)\b/g, "Cuidados pessoais"],
+    [/\b(?:veterinario|pet\s?shop|racao|banho do cachorro)\b/g, "Pets"],
+    [/\b(?:gasolina|diesel|etanol|abasteci|posto de combustivel)\b/g, "Combustível"],
+  ] : [
+    [/\b(?:freela|cliente|servico prestado|trabalho extra|projeto entregue)\b/g, "Trabalho"],
+    [/\b(?:presente|doacao)\b/g, "Presentes e doações"],
+    [/\b(?:venda|vendi)\b/g, "Vendas"],
+    [/\b(?:rendimento|juros recebidos)\b/g, "Rendimentos"],
+  ];
+  const categories = new Set<string>();
+  for (const [pattern, category] of rules) for (const match of text.matchAll(pattern)) {
+    const before = text.slice(Math.max(0, match.index! - 25), match.index);
+    if (!/\b(?:sem|nao (?:foi |e )?(?:no |na |com )?|exceto|tirando)\s*$/.test(before)) categories.add(category);
+  }
+  return categories.size === 1 ? [...categories][0] : "";
+}
+
 export function interpretFinancialMessage(input: MessageInput, now = new Date()): FinancialCommand {
   const text = String(input.text || "").trim().slice(0, 4000);
   let normalized = fold(text);
@@ -114,14 +143,23 @@ export function interpretFinancialMessage(input: MessageInput, now = new Date())
   const help = (message: string): FinancialCommand => ({ ...base, action: "help", responseText: `${audioIntro}${message}` });
   if (input.transcriptionError) return help(input.transcriptionError);
   if (!text) return help("Não consegui entender. Envie um texto ou grave o áudio novamente.");
+  const conversational = normalized.replace(/^\s*(?:(?:oi|ola|ei)[\s,]+)?(?:granize|grenais)\b[\s,!:.-]*/, "").replace(/[.!?]+$/, "").trim();
+  if (/^(?:oi|ola|bom dia|boa tarde|boa noite|ajuda|menu|comandos|como funciona|o que voce faz|como (?:te |posso )?usar|comecar)$/.test(conversational)) return help(BOT_GUIDE);
+  if (/^(?:ajuda|como|quais|o que).*(?:categorias?|categorizar|classificar)/.test(conversational)) return help(CATEGORY_HELP);
+  if (/^(?:ajuda|como).*(?:compras|lista)/.test(conversational)) return help(SHOPPING_HELP);
+  if (/^(?:obrigad[oa]|valeu|muito obrigad[oa]|perfeito|ok|certo)$/.test(conversational)) return help("Por nada! 😊 Quando precisar, envie seu gasto, receita ou pedido para a lista de compras. Para ver exemplos, diga *ajuda*.");
 
   // Categories may be named naturally ("de salário") or with "categoria".
-  // Do not infer Alimentação from a merchant such as "mercado".
+  // An explicit category overrides context; uncertain context remains uncategorized.
   const removals: { start: number; end: number }[] = [];
-  for (const match of normalized.matchAll(/^\s*(?:(?:oi|ola|ei)[\s,]+)?granize\b[\s,;:!.-]*/g)) removals.push({ start: match.index!, end: match.index! + match[0].length });
+  for (const match of normalized.matchAll(/^\s*(?:(?:oi|ola|ei)[\s,]+)?(?:granize|grenais)\b[\s,;:!.-]*/g)) removals.push({ start: match.index!, end: match.index! + match[0].length });
   const categoryMatch = /\b(?:na\s+)?categoria\s*(?::|de\b)?\s*([^,;.!?\n]{1,60}?)(?=\s+(?:hoje|ontem|anteontem|as\s+\d|dia\s+\d|gastei|paguei|recebi|ganhei|comprei|entrou|caiu)\b|[,;.!?\n]|$)/i.exec(normalized);
   let category = "";
-  if (categoryMatch) {
+  const uncategorizedMatch = /\b(?:sem categoria|nao categorizar|nao classificar)\b/.exec(normalized);
+  if (uncategorizedMatch) {
+    removals.push({ start: uncategorizedMatch.index, end: uncategorizedMatch.index + uncategorizedMatch[0].length });
+    normalized = normalized.replace(uncategorizedMatch[0], " ".repeat(uncategorizedMatch[0].length));
+  } else if (categoryMatch) {
     const start = categoryMatch.index + categoryMatch[0].indexOf(categoryMatch[1]);
     category = cleanCategory(text.slice(start, start + categoryMatch[1].length));
     category = category.charAt(0).toLocaleUpperCase("pt-BR") + category.slice(1);
@@ -163,17 +201,19 @@ export function interpretFinancialMessage(input: MessageInput, now = new Date())
     normalized = normalized.replace(explicitTime[0], " ".repeat(explicitTime[0].length));
   }
   const values = amountsIn(normalized);
-  if (values.length !== 1) return help(values.length > 1 ? "Encontrei mais de um valor. Para evitar um registro errado, envie um lançamento por mensagem." : "Qual foi o valor? Você pode dizer *recebi cinco mil reais* ou *gastei 35,90 no mercado*.");
+  if (values.length !== 1) return help(values.length > 1 ? "Encontrei mais de um valor e não registrei nada. Envie um lançamento por mensagem, por exemplo: “Gastei 35,90 no mercado”." : isIncome || isExpense || expenseContext.test(normalized) ? "Faltou o valor; ainda não registrei nada. Diga, por exemplo: “Gastei 35,90 no mercado” ou “Recebi 100 reais”. Se você só comprou um produto da lista, diga “Já comprei o leite”." : `Ainda não ficou claro o que você quer fazer. Nada foi registrado.\n\n${BOT_GUIDE}`);
   const value = values[0];
   if (!Number.isFinite(value.value) || value.value <= 0 || value.value > 100000000 || /-\s*$/.test(normalized.slice(0, value.start))) return help("Informe um valor positivo e válido para o lançamento.");
   const type: FinancialType | null = isIncome ? "income" : isExpense || expenseContext.test(normalized) ? "expense" : null;
   if (!type) return help("Esse valor foi uma entrada ou uma saída? Diga, por exemplo, *recebi 100 reais* ou *paguei 100 reais*.");
   let naturalCategory = "";
-  if (!category) {
+  let inferredCategory = "";
+  if (!category && !uncategorizedMatch) {
     const mentioned = categoryNamedIn(normalized, type);
     if (mentioned.length > 1) return help("Você mencionou mais de uma categoria. Diga qual delas usar, por exemplo: *categoria alimentação*. Nada foi registrado.");
     naturalCategory = mentioned[0] || "";
     category = naturalCategory;
+    if (!category) category = inferredCategory = categoryFromContext(normalized, type);
   }
   const amount = Math.round(value.value * 100) / 100;
   removals.push({ start: value.start, end: value.end });
@@ -185,6 +225,6 @@ export function interpretFinancialMessage(input: MessageInput, now = new Date())
   description = description.charAt(0).toLocaleUpperCase("pt-BR") + description.slice(1);
   description = description.slice(0, 120);
   const formatted = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(amount);
-  const confirmation = `${audioIntro}✅ ${type === "income" ? "Receita" : "Despesa"} registrada!\n${description}: ${formatted}\nCategoria: ${category || "Sem categoria"}\nData: ${transactionDate.split("-").reverse().join("/")} às ${transactionTime}`;
+  const confirmation = `${audioIntro}✅ *${type === "income" ? "Receita" : "Despesa"} registrada*\n\n💰 ${formatted}\n📝 ${description}\n🏷️ Categoria: ${category || "Sem categoria"}${inferredCategory ? " (pelo contexto)" : ""}\n📅 ${transactionDate.split("-").reverse().join("/")} às ${transactionTime}\n\n${inferredCategory ? "Se preferir outra categoria nos próximos registros, acrescente “categoria Casa” à frase.\n" : ""}Confira e edite este lançamento pelo site. Para ver o resumo em PDF, diga “Meu resumo”.`;
   return { ...base, action: "transaction", type, category, description, amount, transactionDate, transactionTime, confirmation };
 }

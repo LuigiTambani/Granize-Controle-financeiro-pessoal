@@ -13,24 +13,24 @@ const cases = [
   ['Recebi mil e duzentos reais', 'income', 1200],
   ['Recebi 2,5 mil de salário', 'income', 2500, 'Salário'],
   ['Entrou 5k na conta', 'income', 5000],
-  ['Recebi R$ 5.000,75 do cliente', 'income', 5000.75],
+  ['Recebi R$ 5.000,75 do cliente', 'income', 5000.75, 'Trabalho'],
   ['Me pagaram 300 pelo serviço', 'income', 300],
   ['Caiu 250 de comissão', 'income', 250, 'Comissão'],
-  ['Vendi uma bicicleta por 800 reais', 'income', 800],
+  ['Vendi uma bicicleta por 800 reais', 'income', 800, 'Vendas'],
   ['Salário 3.200,50', 'income', 3200.50, 'Salário'],
   ['Recebi cem reais', 'income', 100],
   ['Recebi meu pagamento de 5000 reais', 'income', 5000],
   ['Ganhei 5 mil e cinquenta reais', 'income', 5050],
-  ['Paguei 35,90 no mercado', 'expense', 35.90],
-  ['Gastei R$ 1.234,56 no supermercado', 'expense', 1234.56],
-  ['Gastei 45.90 no restaurante', 'expense', 45.90],
+  ['Paguei 35,90 no mercado', 'expense', 35.90, 'Alimentação'],
+  ['Gastei R$ 1.234,56 no supermercado', 'expense', 1234.56, 'Alimentação'],
+  ['Gastei 45.90 no restaurante', 'expense', 45.90, 'Alimentação'],
   ['Paguei cinquenta reais e vinte e cinco centavos', 'expense', 50.25],
   ['Paguei 50 reais e 50 centavos', 'expense', 50.50],
   ['Gastei cinquenta centavos', 'expense', 0.50],
-  ['Uber 23,90', 'expense', 23.90],
-  ['Comprei um lanche por 18 reais', 'expense', 18],
+  ['Uber 23,90', 'expense', 23.90, 'Transporte'],
+  ['Comprei um lanche por 18 reais', 'expense', 18, 'Alimentação'],
   ['Fiz um pix de 80 reais para meu irmão', 'expense', 80],
-  ['Paguei 99 reais de táxi', 'expense', 99],
+  ['Paguei 99 reais de táxi', 'expense', 99, 'Transporte'],
   ['Paguei 1500 no aluguel ontem', 'expense', 1500, 'Aluguel'],
   ['Granize, acabei de ganhar 2599 reais de salário', 'income', 2599, 'Salário'],
   ['Granize, recebi dois mil quinhentos e noventa e nove reais de salário', 'income', 2599, 'Salário'],
@@ -82,11 +82,11 @@ test('coleta categorias nomeadas naturalmente sem exigir a palavra categoria', (
 });
 
 test('não usa uma origem de fundos ou uma categoria negada como categoria do gasto', () => {
-  for (const text of ['gastei 50 do meu salário no mercado', 'paguei 50 com meu salário no mercado', 'paguei 50 no mercado, não é alimentação']) {
+  for (const text of ['gastei 50 do meu salário no mercado', 'paguei 50 com meu salário no mercado', 'paguei 50 a João, não é alimentação']) {
     const result = interpretFinancialMessage({ text }, now);
     assert.equal(result.action, 'transaction', text);
     assert.equal(result.type, 'expense');
-    assert.equal(result.category, '', text);
+    assert.equal(result.category, text.includes('mercado') ? 'Alimentação' : '', text);
   }
 });
 
@@ -95,9 +95,9 @@ test('categoria explícita prevalece e múltiplas categorias naturais pedem escl
   assert.equal(interpretFinancialMessage({ text: 'gastei 50 com alimentação e transporte' }, now).action, 'help');
 });
 
-test('sem categoria mencionada mantém categoria vazia e remove apenas o chamamento do bot', () => {
+test('contexto claro categoriza e remove apenas o chamamento do bot', () => {
   const result = interpretFinancialMessage({ text: 'Granize, gastei 45 no mercado' }, now);
-  assert.equal(result.category, '');
+  assert.equal(result.category, 'Alimentação');
   assert.equal(result.description, 'Mercado');
   const empty = interpretFinancialMessage({ text: 'Granize, ganhei 10 reais aqui' }, now);
   assert.equal(empty.description, 'Receita pelo WhatsApp');
@@ -131,4 +131,36 @@ test('comando de resumo não captura um lançamento com a palavra saldo', () => 
   assert.equal(interpretFinancialMessage({ text: 'gastei 100 do meu saldo' }, now).action, 'transaction');
   assert.equal(interpretFinancialMessage({ text: 'quanto gastei esse mês?' }, now).action, 'summary');
   assert.equal(interpretFinancialMessage({ text: 'me envie o relatório' }, now).action, 'summary');
+});
+
+for (const [text, category] of [
+  ['paguei 50 na farmácia','Saúde'], ['gastei 400 no curso','Educação'],
+  ['paguei 30 na Netflix','Assinaturas'], ['gastei 25 no cinema','Lazer'],
+  ['comprei uma camiseta por 80 reais','Vestuário'], ['paguei 45 no barbeiro','Cuidados pessoais'],
+  ['gastei 90 na ração','Pets'], ['paguei 200 de gasolina','Combustível'],
+  ['paguei 150 na conta de luz','Moradia'], ['recebi 300 de freela','Trabalho'],
+  ['ganhei 100 de presente','Presentes e doações'],
+]) test(`categoria contextual: ${text}`, () => {
+  const result=interpretFinancialMessage({text},now);
+  assert.equal(result.action,'transaction'); assert.equal(result.category,category);
+  assert.match(result.confirmation,/pelo contexto/);
+});
+
+test('categoria escolhida e sem categoria prevalecem sobre a classificação contextual', () => {
+  assert.equal(interpretFinancialMessage({text:'paguei 50 no mercado, categoria Casa'},now).category,'Casa');
+  assert.equal(interpretFinancialMessage({text:'paguei 50 no mercado, sem categoria'},now).category,'');
+  assert.equal(interpretFinancialMessage({text:'recebi 2500 de salário sem categoria'},now).category,'');
+  assert.equal(interpretFinancialMessage({text:'paguei 50 no mercado, não categorizar'},now).category,'');
+  assert.equal(interpretFinancialMessage({text:'paguei 50 a João'},now).category,'');
+  assert.equal(interpretFinancialMessage({text:'paguei 50 entre mercado e Uber'},now).category,'');
+});
+
+for(const text of ['oi','Granize, ajuda','bom dia','menu','como funciona']) test(`orientação sem lançamento: ${text}`,()=>{
+  const result=interpretFinancialMessage({text},now);
+  assert.equal(result.action,'help'); assert.match(result.responseText,/Lista de compras/); assert.match(result.responseText,/PDF/);
+});
+
+test('ajuda direcionada explica categorias sem pedir valor ou registrar nada',()=>{
+  const result=interpretFinancialMessage({text:'ajuda com categorias'},now);
+  assert.equal(result.action,'help');assert.match(result.responseText,/Como funcionam as categorias/);assert.doesNotMatch(result.responseText,/Qual foi o valor/);
 });

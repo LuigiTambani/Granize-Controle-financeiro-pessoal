@@ -35,6 +35,7 @@ export async function transcribeAudio(bytes: Uint8Array, mime: string, fileName:
   form.append("language", "pt");
   form.append("model", useGroq ? "whisper-large-v3" : config.whisperModel || "Systran/faster-whisper-small");
   form.append("response_format", useGroq ? "verbose_json" : "json");
+  if (useGroq) form.append("prompt", "Granize. Mensagens em português brasileiro sobre receitas, despesas, categorias e lista de compras. Valores em reais e centavos.");
   let response: Response;
   try {
     response = await request(url, { method: "POST", headers: useGroq ? { Authorization: `Bearer ${config.groqKey}` } : {}, body: form, redirect: "error", signal: AbortSignal.timeout(35000) });

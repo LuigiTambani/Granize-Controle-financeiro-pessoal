@@ -8,6 +8,8 @@ test('áudio usa Groq com chave apenas no cabeçalho, modelo multilíngue e port
     assert.equal(options.headers.Authorization, 'Bearer fixture-private-key');
     assert.equal(options.body.get('language'), 'pt');
     assert.equal(options.body.get('model'), 'whisper-large-v3');
+    assert.match(options.body.get('prompt'), /Granize/);
+    assert.doesNotMatch(options.body.get('prompt'), /2599|2500|5000/);
     assert.equal(options.body.get('file').name, 'audio-whatsapp.ogg');
     assert.equal(options.redirect, 'error');
     return Response.json({ text: 'Acabei de ganhar cinco mil reais', segments: [{ no_speech_prob: 0.01, avg_logprob: -0.2 }] });

@@ -47,7 +47,7 @@ test("lista persistente isolada por conta, integração autorizada e reentregas 
   const lib = new URL("app/lib/shopping.ts", root).href;
   const service = await compile("app/api/_lib/shopping.ts", { "./server": server, "../../lib/shopping": lib });
   const web = await import(await compile("app/api/shopping-list/route.ts", { "../_lib/server": server, "../_lib/shopping": service, "../../lib/shopping": lib }));
-  const bot = await import(await compile("app/api/integrations/shopping-list/route.ts", { "../../_lib/server": server, "../../_lib/shopping": service, "../_lib/whatsapp-access": access, "../../../lib/shopping": lib }));
+  const bot = await import(await compile("app/api/integrations/shopping-list/route.ts", { "../../_lib/server": server, "../../_lib/shopping": service, "../_lib/whatsapp-access": access, "../../../lib/shopping": lib, "../../../lib/financial-message":new URL("app/lib/financial-message.ts",root).href }));
   const webRequest = (method = "GET", payload, user = "first") => new Request("http://localhost/api/shopping-list", { method, headers: user ? { "x-test-user": user, "Content-Type": "application/json" } : {}, body: payload ? JSON.stringify(payload) : undefined });
   const botRequest = (text, externalId = crypto.randomUUID(), phone = "first-phone", secret = "test-secret", inputType = "text") => new Request("http://localhost/api/integrations/shopping-list", { method: "POST", headers: { "x-granize-secret": secret, "Content-Type": "application/json" }, body: JSON.stringify({ text, externalId, phone, inputType }) });
   try {
@@ -95,5 +95,25 @@ test("lista persistente isolada por conta, integração autorizada e reentregas 
     assert.equal((await web.PATCH(webRequest("PATCH", { id: itemId }))).status, 400);
     const unknown = await bot.POST(botRequest("Remova item inexistente da lista"));
     assert.match((await unknown.json()).responseText, /Não encontrei/);
+    const beforeHelp=sqlite.prepare('SELECT count(*) AS total FROM shopping_items').get().total;
+    for(const text of ['oi','ajuda','ajuda com compras','ajuda com categorias','gastei no mercado']) {
+      const help=await bot.POST(botRequest(text));
+      const body=await help.json();
+      assert.equal(body.handled,true,text);assert.ok(body.responseText.length>50,text);
+      assert.equal(sqlite.prepare('SELECT count(*) AS total FROM shopping_items').get().total,beforeHelp);
+    }
+    assert.equal((await bot.POST(botRequest('oi','greeting-denied','unlinked'))).status,404);
+    const duplicated=await (await bot.POST(botRequest('Anota leite'))).json();
+    assert.match(duplicated.responseText,/não dupliquei/);
+    await bot.POST(botRequest('Anota 2 caixas de suco'));
+    assert.match((await (await bot.POST(botRequest('Já comprei o suco'))).json()).responseText,/Marcado como comprado/);
+    assert.ok(sqlite.prepare("SELECT completed_at FROM shopping_items WHERE normalized_name='2 caixas de suco'").get().completed_at);
+    await bot.POST(botRequest('Anota 1 caixa de suco e 3 caixas de suco'));
+    const ambiguous=await (await bot.POST(botRequest('Já comprei suco'))).json();
+    assert.match(ambiguous.responseText,/mais de um produto/);
+    assert.equal(sqlite.prepare("SELECT count(*) AS total FROM shopping_items WHERE normalized_name IN ('1 caixa de suco','3 caixas de suco') AND completed_at IS NOT NULL").get().total,0);
+    const beforeFinance=sqlite.prepare('SELECT count(*) AS total FROM shopping_events').get().total;
+    assert.deepEqual(await (await bot.POST(botRequest('Comprei leite por 20 reais'))).json(),{handled:false});
+    assert.equal(sqlite.prepare('SELECT count(*) AS total FROM shopping_events').get().total,beforeFinance);
   } finally { delete globalThis.__shoppingDb; sqlite.close(); }
 });

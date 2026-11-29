@@ -33,3 +33,27 @@ test("lista enviada no WhatsApp mostra apenas pendentes e informa quando está v
   assert.doesNotMatch(text, /2\. leite/);
   assert.match(formatShoppingList([]), /em dia/);
 });
+
+for (const text of ['anota leite e arroz', 'Oi Granize, pode anotar leite e arroz pra mim?', 'Granize, você consegue colocar leite e arroz na minha lista?', 'Por favor, pode me adicionar leite e arroz na lista de compras?', 'preciso de leite e arroz', 'quero comprar leite e arroz', 'faltam leite e arroz', 'compras: leite e arroz', 'inclua na lista leite e arroz','Grenais, anota leite e arroz na minha lista de compras por favor.','me anota leite e arroz','adiciona pra mim leite e arroz']) {
+  test(`pedido natural de adição: ${text}`, () => assert.deepEqual(parseShoppingCommand(text), {action:'add',items:['leite','arroz']}));
+}
+
+for (const text of ['Me passa minha lista', 'Me mostra o que falta comprar', 'Poderia mandar minha lista?', 'O que eu tenho que comprar?', 'Quais itens estão na minha lista?', 'Me lembra o que falta comprar', 'Mostra a lista do mercado', 'Quero ver minha lista, por favor', 'Compras']) {
+  test(`consulta natural: ${text}`, () => assert.deepEqual(parseShoppingCommand(text), {action:'list'}));
+}
+
+for (const text of ['Já comprei o leite', 'Eu já comprei o leite', 'pronto, comprei leite', 'leite comprado', 'dá baixa no leite', 'marque leite como comprado', 'marca leite como comprado']) {
+  test(`baixa natural: ${text}`, () => assert.deepEqual(parseShoppingCommand(text), {action:'complete',items:['leite']}));
+}
+
+for (const text of ['tira leite da lista', 'remova leite', 'exclua o leite da minha lista de compras']) {
+  test(`remoção natural: ${text}`, () => assert.deepEqual(parseShoppingCommand(text), {action:'remove',items:['leite']}));
+}
+
+for (const text of ['não adicione leite', 'não comprei leite', 'adicione tudo na lista', 'remova todos da lista', 'anote leite e depois me mostra a lista', 'adicione leite e arroz e me mostre a lista', 'como adiciono produtos na lista?', 'comprei leite por 20 reais da lista']) {
+  test(`ambiguidade ou pedido de ajuda não altera produtos: ${text}`, () => assert.equal(parseShoppingCommand(text)?.action,'help'));
+}
+
+for (const text of ['comprei arroz por 20 reais', 'Comprei 80 no supermercado', 'paguei 50 no mercado', 'faltou dinheiro', 'acabou meu salário', 'não gastei 100', 'recebi 50 da minha mãe']) {
+  test(`lista não captura lançamento financeiro: ${text}`, () => assert.equal(parseShoppingCommand(text),null));
+}

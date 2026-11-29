@@ -51,7 +51,7 @@ test('contas novas e Grátis permanentes vinculam somente com código válido e 
     for(const [from,to] of Object.entries(imports))output=output.replaceAll(JSON.stringify(from),JSON.stringify(to));
     return import(dataUrl(output));
   }
-  const common={'../../_lib/server':server,'../../_lib/stripe':stripe,'../../../lib/billing':billing};
+  const common={'../../_lib/server':server,'../../_lib/stripe':stripe,'../../../lib/billing':billing,'../../../lib/bot-messages':new URL('../app/lib/bot-messages.ts',import.meta.url).href};
   const link=await compile('../app/api/whatsapp/link/route.ts',{...common,'qrcode':import.meta.resolve('qrcode'),'../../integrations/_lib/whatsapp-access':access});
   const authorize=await compile('../app/api/integrations/whatsapp-authorize/route.ts',{...common,'../_lib/whatsapp-access':access});
   const request=(method,user)=>new Request('https://granize.example.invalid/api/whatsapp/link',{method,headers:user?{'x-test-user':user}:{}});
@@ -70,6 +70,7 @@ test('contas novas e Grátis permanentes vinculam somente com código válido e 
       const consumed=await (await consume(result.code,phone)).json();
       assert.equal(consumed.action,'link_success',user);
       assert.equal(consumed.userId,user);
+      for(const hint of ['texto ou áudio','Anota leite e arroz','O que falta comprar?','Já comprei o leite','PDF','categoria','não registra gastos']) assert.ok(consumed.responseText.includes(hint),hint);
       assert.equal(db.prepare('SELECT phone FROM whatsapp_user_links WHERE user_id=?').get(user).phone,phone);
       assert.equal((await (await consume(result.code,phone)).json()).action,'link_invalid');
     }

@@ -493,7 +493,7 @@
         "sendBody": true,
         "contentType": "raw",
         "rawContentType": "application/json",
-        "body": "={{JSON.stringify({ number: $('Entender comando').item.json.phone, text: $('Entender comando').item.json.responseText + '\\n\\n🛒 Lista de compras:\\n• Acabou a pasta de dente\\n• Lista de compras\\n• Marque leite como comprado' })}}",
+        "body": "={{JSON.stringify({ number: $('Entender comando').item.json.phone, text: $('Entender comando').item.json.responseText })}}",
         "options": {}
       },
       "id": "sendHelp",
