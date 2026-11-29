@@ -4,6 +4,8 @@ import { interpretFinancialMessage } from '../app/lib/financial-message.ts';
 
 const now = new Date('2026-11-29T01:10:00Z');
 const cases = [
+  ['Acabei de ganhar 10 reais da minha mãe.', 'income', 10],
+  ['Ganhei dez reais', 'income', 10],
   ['acabei de ganhar 5 mil reais', 'income', 5000],
   ['acabei de ganhar 100 reais', 'income', 100],
   ['Ganhei cinco mil reais', 'income', 5000],
@@ -31,6 +33,12 @@ const cases = [
   ['Paguei 99 reais de táxi', 'expense', 99],
   ['Paguei 1500 no aluguel ontem', 'expense', 1500],
 ];
+
+test('falha de transcrição não mostra uma confirmação de entendimento vazia', () => {
+  const result = interpretFinancialMessage({ text: '', inputType: 'audio', transcriptionError: 'Não consegui transcrever esse áudio. Nada foi registrado.' }, now);
+  assert.equal(result.action, 'help');
+  assert.doesNotMatch(result.responseText, /Entendi|__/);
+});
 for (const [text, type, amount] of cases) {
   test(`interpreta texto e transcrição: ${text}`, () => {
     for (const inputType of ['text', 'audio']) {

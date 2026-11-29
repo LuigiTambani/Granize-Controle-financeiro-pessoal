@@ -82,7 +82,7 @@ export function interpretFinancialMessage(input: MessageInput, now = new Date())
   const text = String(input.text || "").trim().slice(0, 4000);
   let normalized = fold(text);
   const base: FinancialCommand = { ...input, text, understoodText: text, action: "help" };
-  const audioIntro = input.inputType === "audio" ? `🎙️ Entendi: _${text}_\n\n` : "";
+  const audioIntro = input.inputType === "audio" && text ? `🎙️ Entendi: _${text}_\n\n` : "";
   const help = (message: string): FinancialCommand => ({ ...base, action: "help", responseText: `${audioIntro}${message}` });
   if (input.transcriptionError) return help(input.transcriptionError);
   if (!text) return help("Não consegui entender. Envie um texto ou grave o áudio novamente.");
